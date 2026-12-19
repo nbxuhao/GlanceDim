@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG_NAME="${{ inputs.tag }}"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+          fi
+          APP_VERSION="${TAG_NAME#v}"
+          echo "TAG_NAME=${TAG_NAME}" >> "${GITHUB_ENV}"
+          echo "APP_VERSION=${APP_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Build GlanceDim.app
+        run: |
+          chmod +x build_app.sh
+          APP_VERSION="${APP_VERSION}" ./build_app.sh
+
+      - name: Verify Info.plist, localizations, and signature
+        run: |
+          plutil -lint build/GlanceDim.app/Contents/Info.plist
+          plutil -lint build/GlanceDim.app/Contents/Resources/en.lproj/InfoPlist.strings
+          plutil -lint build/GlanceDim.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings
+          codesign --verify --deep --strict --verbose=2 build/GlanceDim.app
+
+      - name: Package zip and SHA-256 checksum
+        run: |
+          ARCHIVE="GlanceDim-${TAG_NAME}-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent build/GlanceDim.app "build/${ARCHIVE}"
+          cd build
+          shasum -a 256 "${ARCHIVE}" > "${ARCHIVE}.sha256"
+          echo "ARCHIVE_PATH=build/${ARCHIVE}" >> "${GITHUB_ENV}"
+          echo "CHECKSUM_PATH=build/${ARCHIVE}.sha256" >> "${GITHUB_ENV}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" "${ARCHIVE_PATH}" "${CHECKSUM_PATH}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${ARCHIVE_PATH}" "${CHECKSUM_PATH}" \
+              --title "GlanceDim ${TAG_NAME}" \
+              --generate-notes
+          fi
