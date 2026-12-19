@@ -13,6 +13,10 @@
   面向屏幕保持常亮，转头离开自动熄屏，并支持原生手势快速熄屏。
 </p>
 
+<p align="center">
+  <img src="Resources/screenshot-menu.png" width="330" alt="GlanceDim 状态栏下拉面板" />
+</p>
+
 ## 功能亮点
 
 - **常驻菜单栏纯动画环形指示器** — 不在 Dock 显示图标，状态栏仅展示动态圆环（无读秒数字）：

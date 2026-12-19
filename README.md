@@ -13,6 +13,10 @@
   Keeps your display awake while you face it, dims it when you turn away, and lets you sleep instantly with hand gestures.
 </p>
 
+<p align="center">
+  <img src="Resources/screenshot-menu.png" width="330" alt="GlanceDim Menu Bar Panel" />
+</p>
+
 ## Features
 
 - **Menu Bar Animated Ring Indicator** — Lives quietly in the menu bar (no Dock icon) with a pure animated ring and no distracting countdown digits:
