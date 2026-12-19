@@ -159,23 +159,6 @@ struct MenuBarView: View {
                     .controlSize(.small)
             }
 
-            if model.orientationSleepEnabled {
-                LiquidGlassDurationControl(
-                    icon: "timer",
-                    title: "熄屏时长",
-                    titleSecondary: true,
-                    titleFontSize: 12.5,
-                    value: Binding(
-                        get: { Double(model.awayTimeoutSeconds) },
-                        set: { model.awayTimeoutSeconds = Int($0.rounded()) }
-                    ),
-                    sliderRange: Double(AppModel.awaySliderRange.lowerBound)...Double(AppModel.awaySliderRange.upperBound),
-                    inputRange: Double(AppModel.awayInputRange.lowerBound)...Double(AppModel.awayInputRange.upperBound),
-                    step: 1,
-                    isInteger: true
-                )
-            }
-
             settingsRowHairline
 
             HStack(spacing: 8) {

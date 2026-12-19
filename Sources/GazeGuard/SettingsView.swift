@@ -7,6 +7,8 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             headerSection
 
+            generalSection
+
             orientationSection
 
             gestureSection
@@ -17,6 +19,9 @@ struct SettingsView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
         .frame(width: 400)
+        .onAppear {
+            model.refreshLaunchAtLoginStatus()
+        }
     }
 
     private var headerSection: some View {
@@ -34,6 +39,52 @@ struct SettingsView: View {
             Spacer()
         }
         .padding(.horizontal, 4)
+    }
+
+    private var generalSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            settingsSectionHeader("通用")
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    settingsRowIcon("power.circle.fill")
+                    Text("开机自动启动")
+                        .font(.system(size: 13))
+                    Spacer()
+                    Toggle(
+                        "",
+                        isOn: Binding(
+                            get: { model.launchAtLogin },
+                            set: { model.setLaunchAtLogin($0) }
+                        )
+                    )
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .controlSize(.small)
+                }
+
+                if let note = model.launchAtLoginNote {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        if model.launchAtLoginRequiresApproval {
+                            Spacer(minLength: 4)
+                            Button("打开登录项设置") {
+                                model.openLoginItemsSettings()
+                            }
+                            .controlSize(.mini)
+                            .liquidGlassButtonStyle()
+                        }
+                    }
+                    .padding(.leading, 24)
+                }
+            }
+            .padding(14)
+            .recessedSurface(cornerRadius: 16)
+        }
     }
 
     private var orientationSection: some View {

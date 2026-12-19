@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Foundation
+import ServiceManagement
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -103,6 +104,9 @@ final class AppModel: ObservableObject {
     @Published var status: Status = .paused
     @Published var gestureHoldProgress: Double = 0
     @Published var lastEventText: String?
+    @Published private(set) var launchAtLogin: Bool = false
+    @Published private(set) var launchAtLoginRequiresApproval: Bool = false
+    @Published private(set) var launchAtLoginNote: String? = nil
 
     private let engine = CameraVisionEngine()
     private let powerManager = DisplayPowerManager()
@@ -186,6 +190,7 @@ final class AppModel: ObservableObject {
         }
 
         setupWorkspaceObservers()
+        refreshLaunchAtLoginStatus()
         startTimer()
         applyState()
     }
@@ -210,6 +215,45 @@ final class AppModel: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        switch SMAppService.mainApp.status {
+        case .enabled:
+            launchAtLogin = true
+            launchAtLoginRequiresApproval = false
+            launchAtLoginNote = nil
+        case .requiresApproval:
+            launchAtLogin = false
+            launchAtLoginRequiresApproval = true
+            launchAtLoginNote = "请在「系统设置 → 通用 → 登录项」中允许 GazeGuard"
+        case .notRegistered, .notFound:
+            launchAtLogin = false
+            launchAtLoginRequiresApproval = false
+            launchAtLoginNote = nil
+        @unknown default:
+            launchAtLogin = false
+            launchAtLoginRequiresApproval = false
+            launchAtLoginNote = nil
+        }
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            refreshLaunchAtLoginStatus()
+        } catch {
+            refreshLaunchAtLoginStatus()
+            launchAtLoginNote = "设置失败，请通过 GazeGuard.app（建议移至「应用程序」）运行后重试"
+        }
+    }
+
+    func openLoginItemsSettings() {
+        SMAppService.openSystemSettingsLoginItems()
     }
 
     func cleanup() {
