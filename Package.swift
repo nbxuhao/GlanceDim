@@ -3,17 +3,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "GazeGuard",
+    name: "GlanceDim",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "GazeGuard", targets: ["GazeGuard"])
+        .executable(name: "GlanceDim", targets: ["GlanceDim"])
     ],
     targets: [
         .executableTarget(
-            name: "GazeGuard",
-            path: "Sources/GazeGuard",
+            name: "GlanceDim",
+            path: "Sources/GlanceDim",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("Vision"),

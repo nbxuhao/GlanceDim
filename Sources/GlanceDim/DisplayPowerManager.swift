@@ -16,7 +16,7 @@ final class DisplayPowerManager {
 
         if prevent {
             var newAssertionID: IOPMAssertionID = 0
-            let reason = "GazeGuard: User is looking at the display" as CFString
+            let reason = "GlanceDim: User is looking at the display" as CFString
             let type = "PreventUserIdleDisplaySleep" as CFString
             let result = IOPMAssertionCreateWithName(
                 type,

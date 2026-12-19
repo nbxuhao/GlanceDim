@@ -1,4 +1,8 @@
-# GazeGuard
+<p align="center">
+  <img src="Resources/AppIcon.png" width="128" alt="GlanceDim Icon" />
+</p>
+
+# GlanceDim
 
 一个简洁的原生 macOS 菜单栏应用，采用 Liquid Glass 风格界面，基于 Swift、SwiftUI、AVFoundation、Vision 和 IOKit 构建。
 
@@ -37,16 +41,16 @@ chmod +x build_app.sh
 构建完成后应用位于：
 
 ```text
-build/GazeGuard.app
+build/GlanceDim.app
 ```
 
 ## 运行
 
 ```bash
-open build/GazeGuard.app
+open build/GlanceDim.app
 ```
 
-首次启动时，系统会请求摄像头权限。若拒绝后想重新开启，可在 **系统设置 → 隐私与安全性 → 摄像头** 中勾选 `GazeGuard`。
+首次启动时，系统会请求摄像头权限。若拒绝后想重新开启，可在 **系统设置 → 隐私与安全性 → 摄像头** 中勾选 `GlanceDim`。
 
 ## 隐私说明
 

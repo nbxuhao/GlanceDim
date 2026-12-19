@@ -226,7 +226,7 @@ final class AppModel: ObservableObject {
         case .requiresApproval:
             launchAtLogin = false
             launchAtLoginRequiresApproval = true
-            launchAtLoginNote = "请在「系统设置 → 通用 → 登录项」中允许 GazeGuard"
+            launchAtLoginNote = "请在「系统设置 → 通用 → 登录项」中允许 GlanceDim"
         case .notRegistered, .notFound:
             launchAtLogin = false
             launchAtLoginRequiresApproval = false
@@ -248,7 +248,7 @@ final class AppModel: ObservableObject {
             refreshLaunchAtLoginStatus()
         } catch {
             refreshLaunchAtLoginStatus()
-            launchAtLoginNote = "设置失败，请通过 GazeGuard.app（建议移至「应用程序」）运行后重试"
+            launchAtLoginNote = "设置失败，请通过 GlanceDim.app（建议移至「应用程序」）运行后重试"
         }
     }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum GazeGuardTheme {
+enum GlanceDimTheme {
     static let amberYellow = Color(red: 0.96, green: 0.74, blue: 0.10)
 }
 
@@ -447,7 +447,7 @@ struct StatusRingView: View {
         case .facing:
             return .green
         case .away, .gestureHolding:
-            return GazeGuardTheme.amberYellow
+            return GlanceDimTheme.amberYellow
         case .gestureOnly:
             return .teal
         case .paused, .idle, .screenAsleep:

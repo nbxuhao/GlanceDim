@@ -2,11 +2,12 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_NAME="GazeGuard"
+APP_NAME="GlanceDim"
 BUILD_DIR="${PROJECT_DIR}/build"
 APP_BUNDLE="${BUILD_DIR}/${APP_NAME}.app"
 CONTENTS_DIR="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
+RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 
 echo "==> Building ${APP_NAME} (release)..."
 cd "${PROJECT_DIR}"
@@ -20,9 +21,13 @@ fi
 
 echo "==> Assembling ${APP_BUNDLE}..."
 rm -rf "${APP_BUNDLE}"
-mkdir -p "${MACOS_DIR}"
+mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
+
+if [[ -f "${PROJECT_DIR}/Resources/AppIcon.icns" ]]; then
+    cp "${PROJECT_DIR}/Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
+fi
 
 cat > "${CONTENTS_DIR}/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -30,13 +35,15 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'EOF'
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.local.GazeGuard</string>
+    <string>com.local.GlanceDim</string>
     <key>CFBundleName</key>
-    <string>GazeGuard</string>
+    <string>GlanceDim</string>
     <key>CFBundleDisplayName</key>
-    <string>GazeGuard</string>
+    <string>GlanceDim</string>
     <key>CFBundleExecutable</key>
-    <string>GazeGuard</string>
+    <string>GlanceDim</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -48,7 +55,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'EOF'
     <key>LSUIElement</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-    <string>GazeGuard 需要使用摄像头来检测您是否注视屏幕以及识别熄屏手势，所有识别均在本地完成，不会上传或保存任何画面。</string>
+    <string>GlanceDim 需要使用摄像头来检测您是否面向屏幕以及识别熄屏手势，所有识别均在本地完成，不会上传或保存任何画面。</string>
 </dict>
 </plist>
 EOF

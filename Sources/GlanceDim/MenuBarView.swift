@@ -57,7 +57,7 @@ struct MenuBarView: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            Text("GazeGuard")
+            Text("GlanceDim")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -95,7 +95,7 @@ struct MenuBarView: View {
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(.orange)
 
-            Text("请在系统设置中允许 GazeGuard 使用摄像头。")
+            Text("请在系统设置中允许 GlanceDim 使用摄像头。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -135,7 +135,7 @@ struct MenuBarView: View {
             if isGestureActive {
                 CapsuleProgressBar(
                     progress: model.gestureHoldProgress,
-                    tint: GazeGuardTheme.amberYellow
+                    tint: GlanceDimTheme.amberYellow
                 )
             }
         }
@@ -224,7 +224,7 @@ struct MenuBarView: View {
                         .padding(.horizontal, 2)
                         .padding(.vertical, 3)
                 }
-                .help("退出 GazeGuard")
+                .help("退出 GlanceDim")
                 .liquidGlassButtonStyle()
             }
         }
@@ -244,7 +244,7 @@ struct MenuBarView: View {
         case .facing:
             return .green
         case .away, .gestureHolding:
-            return GazeGuardTheme.amberYellow
+            return GlanceDimTheme.amberYellow
         case .gestureOnly:
             return .teal
         case .paused, .idle, .screenAsleep:
@@ -282,7 +282,7 @@ struct MenuBarView: View {
         case .facing:
             return .green.opacity(0.24)
         case .away, .gestureHolding:
-            return GazeGuardTheme.amberYellow.opacity(0.26)
+            return GlanceDimTheme.amberYellow.opacity(0.26)
         case .gestureOnly:
             return .teal.opacity(0.24)
         case .needsPermission:
@@ -299,7 +299,7 @@ struct MenuBarView: View {
         case .facing:
             return .green
         case .away, .gestureHolding:
-            return GazeGuardTheme.amberYellow
+            return GlanceDimTheme.amberYellow
         case .gestureOnly:
             return .teal
         case .permissionDenied:

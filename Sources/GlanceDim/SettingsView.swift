@@ -29,7 +29,7 @@ struct SettingsView: View {
             StatusRingView(status: model.status, size: 28, lineWidth: 3.0)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("GazeGuard 设置")
+                Text("GlanceDim 设置")
                     .font(.system(size: 16, weight: .semibold))
                 Text("精细调整朝向与手势识别参数")
                     .font(.caption)

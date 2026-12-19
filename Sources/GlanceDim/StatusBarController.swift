@@ -80,7 +80,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             button.target = self
             button.action = #selector(togglePopover(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.toolTip = "GazeGuard"
+            button.toolTip = "GlanceDim"
         }
 
         statusCancellable = model.$status
@@ -198,7 +198,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "GazeGuard 设置"
+        window.title = "GlanceDim 设置"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
