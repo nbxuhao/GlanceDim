@@ -23,17 +23,18 @@
   - **Green ring**: Facing the display; sleep prevented
   - **Amber depleting arc**: Facing away; counting down to sleep
   - **Amber filling arc with center dot**: Holding a sleep gesture
+  - **Blue ring**: Smart Sleep Protection active (input, video/meeting/game assertion, or screen mirroring)
   - **Teal ring**: Gesture detection only
-  - **Gray ring**: Paused, all detection off, or display asleep
+  - **Gray ring**: Paused, all detection off, locked, or display asleep
   - **Smooth recovery animation**: Turning back toward the screen smoothly closes and blends the amber arc back to green
+- **Adaptive Light / Dark App Icon** — Minimalist porcelain & glacier-blue icon (`AppIcon.icon`) that automatically switches between Light and Dark appearances with macOS.
 - **Native Liquid Glass UI** — Floating `24pt` continuous-corner Liquid Glass dropdown containing only live status and the two core toggles (**Face-Away Sleep** and **Gesture Sleep**). Uses native macOS 26 Liquid Glass APIs with automatic `.ultraThinMaterial` fallback on macOS 14–15.
-- **Dedicated Settings Window** — Clean native Liquid Glass Settings panel for:
-  - **Language**: System / English / 简体中文 (instant hot-switching)
-  - **Launch at Login**: Native `SMAppService.mainApp` integration
-  - **Face-Away Sleep**: Enable toggle, smooth continuous slider (`5–60s`, direct input up to `300s`), and 3-level orientation sensitivity (**Relaxed / Balanced / Strict**)
-  - **Gesture Sleep**: Enable toggle, 7 native Vision hand gestures, hold duration (`0.5–3.0s`), and 3-level gesture sensitivity (**Relaxed / Balanced / Strict**)
-  - **Privacy & Permissions**: Quick shortcut to System Settings → Camera
-- **7 Native Vision Hand Gestures** — Scale-invariant on-device hand-pose recognition with single-frame debounce and a 5-second post-sleep cooldown:
+- **Organized 4-Tab Settings Window** — Clean native Liquid Glass Settings panel (`Face-Away` / `Protection` / `Gestures` / `General`):
+  - **Face-Away**: Orientation toggle, smooth continuous slider (`5–60s`, direct input up to `300s`), 3-level orientation sensitivity (**Relaxed / Balanced / Strict**), **Pre-Dim Before Sleep** toggle (**macOS Native** 25% capped at 30s, or **Custom** `1–60s`, smooth `0.85s` fade to 50%), and **Power Mode** (**Always / Battery Only**)
+  - **Protection**: Smart Protection toggle, **Pause Camera When Protected** toggle, **Low-Light Protection** toggle, configurable **Input Idle Delay** (`0.5–5.0s`, direct input up to `30s`, default `1.0s`), and **App Whitelist** (choose apps or add running apps)
+  - **Gestures**: Gesture toggle, 7 native Vision hand gestures, 3-level tightened gesture sensitivity (**Relaxed / Balanced / Strict**), hold duration (`0.5–3.0s`), and configurable **Wake Cooldown** (`0–15s`, direct input up to `60s`, default `5s`)
+  - **General**: Instant hot-switching **Language** (System / English / 简体中文), native **Launch at Login** (`SMAppService.mainApp`), **Lock Screen on Sleep** toggle, **Camera selection** (Auto skips iPhone Continuity Camera by default), and Privacy shortcut to System Settings → Camera
+- **7 Native Vision Hand Gestures** — Scale-invariant on-device hand-pose recognition with 2-frame start debounce, tightened thresholds, and configurable post-wake cooldown:
   - Open Palm ✋
   - Peace Sign ✌️
   - Fist ✊
@@ -41,12 +42,10 @@
   - OK Sign 👌
   - Rock On 🤘
   - Shaka 🤙
-- **Smart Sleep Protection** — Automatically avoids accidental sleep while staying fully native and permission-free:
-  - Resets the face-away countdown on keyboard, mouse, or trackpad activity
-  - Pauses face-away sleep when other apps hold display-sleep assertions (videos, meetings, presentations, games)
-  - Pauses face-away sleep during AirPlay or wired screen mirroring
-  - Stops the camera and pauses detection when macOS is locked (resumes on unlock)
-- **Automatic Sleep/Wake Handling** — Stops the camera and releases wake assertions whenever the display sleeps, and automatically resumes on wake.
+- **Smart Sleep Protection & Low Power** — Automatically avoids accidental sleep while staying fully native and permission-free:
+  - Shows a blue ring and optionally stops camera capture during keyboard/mouse activity, external display-sleep assertions (videos, meetings, presentations, games), or AirPlay/wired screen mirroring
+  - Adaptive low-power timer (0Hz when paused/locked/asleep, 4Hz in steady state, 20Hz only during active countdowns)
+  - Stops the camera and pauses detection on display sleep, system sleep (`willSleepNotification`), and screen lock, resuming automatically on wake/unlock
 
 ## Requirements
 

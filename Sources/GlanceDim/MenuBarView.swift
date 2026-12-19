@@ -131,7 +131,8 @@ struct MenuBarView: View {
                             for: model.status,
                             isGestureActive: isGestureActive,
                             lastEvent: model.lastEvent,
-                            selectedGesture: model.selectedGesture
+                            selectedGesture: model.selectedGesture,
+                            cameraPausedForProtection: model.isCameraPausedForProtection
                         )
                     )
                     .font(.caption)

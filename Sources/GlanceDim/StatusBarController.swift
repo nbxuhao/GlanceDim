@@ -227,7 +227,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             return
         }
 
-        let contentSize = CGSize(width: 420, height: 540)
+        let contentSize = CGSize(width: 460, height: 674)
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
@@ -239,8 +239,8 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        window.contentMinSize = NSSize(width: 400, height: 420)
-        window.contentMaxSize = NSSize(width: 480, height: 920)
+        window.contentMinSize = NSSize(width: 420, height: 480)
+        window.contentMaxSize = NSSize(width: 540, height: 900)
 
         let hosting = NSHostingView(rootView: SettingsView(model: model))
         hosting.translatesAutoresizingMaskIntoConstraints = true

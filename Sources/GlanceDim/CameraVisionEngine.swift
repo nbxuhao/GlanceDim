@@ -183,10 +183,18 @@ enum SleepGesture: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+struct CameraOption: Identifiable, Hashable, Sendable {
+    static let autoID = ""
+    let id: String
+    let name: String
+    let isContinuity: Bool
+}
+
 struct VisionSnapshot: Sendable {
     let faceDetected: Bool
     let isFacing: Bool
     let gestureMatched: Bool
+    let frameBrightness: Double
 }
 
 final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
@@ -202,8 +210,54 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
     private var targetGesture: SleepGesture = .openPalm
     private var angleThreshold: Double = OrientationSensitivity.standard.angleThreshold
     private var gestureSensitivity: GestureSensitivity = .standard
+    private var preferredCameraID: String = CameraOption.autoID
+    private var activeCameraID: String?
     private var lastProcessTime: TimeInterval = 0
+    private var isFirstFrameAfterStart = false
     private let minProcessInterval: TimeInterval = 0.25
+
+    static func discoverVideoDevices() -> [AVCaptureDevice] {
+        let session = AVCaptureDevice.DiscoverySession(
+            deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+            mediaType: .video,
+            position: .unspecified
+        )
+        return session.devices.sorted { lhs, rhs in
+            devicePriority(lhs.deviceType) < devicePriority(rhs.deviceType)
+        }
+    }
+
+    static func availableCameraOptions() -> [CameraOption] {
+        discoverVideoDevices().map { device in
+            CameraOption(
+                id: device.uniqueID,
+                name: device.localizedName,
+                isContinuity: device.deviceType == .continuityCamera
+            )
+        }
+    }
+
+    private static func devicePriority(_ type: AVCaptureDevice.DeviceType) -> Int {
+        switch type {
+        case .builtInWideAngleCamera:
+            return 0
+        case .external:
+            return 1
+        case .continuityCamera:
+            return 2
+        default:
+            return 3
+        }
+    }
+
+    private static func resolveDevice(preferredID: String) -> AVCaptureDevice? {
+        let devices = discoverVideoDevices()
+        if !preferredID.isEmpty, let match = devices.first(where: { $0.uniqueID == preferredID }) {
+            return match
+        }
+        // In Auto mode (or when preferred device is disconnected), never wake an iPhone Continuity Camera.
+        return devices.first(where: { $0.deviceType != .continuityCamera })
+    }
 
     private var snapshotHandler: (@Sendable (VisionSnapshot) -> Void)?
 
@@ -225,14 +279,34 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         detectGesture: Bool,
         targetGesture: SleepGesture,
         angleThreshold: Double,
-        gestureSensitivity: GestureSensitivity
+        gestureSensitivity: GestureSensitivity,
+        preferredCameraID: String
     ) {
         visionQueue.async { [weak self] in
-            self?.detectOrientation = detectOrientation
-            self?.detectGesture = detectGesture
-            self?.targetGesture = targetGesture
-            self?.angleThreshold = angleThreshold
-            self?.gestureSensitivity = gestureSensitivity
+            guard let self else { return }
+            self.detectOrientation = detectOrientation
+            self.detectGesture = detectGesture
+            self.targetGesture = targetGesture
+            self.angleThreshold = angleThreshold
+            self.gestureSensitivity = gestureSensitivity
+            self.preferredCameraID = preferredCameraID
+
+            if self.isConfigured {
+                let resolvedID = Self.resolveDevice(preferredID: preferredCameraID)?.uniqueID
+                if resolvedID != self.activeCameraID {
+                    self.reconfigureVideoInput()
+                }
+            }
+        }
+    }
+
+    func refreshCameraSelection() {
+        visionQueue.async { [weak self] in
+            guard let self, self.isConfigured else { return }
+            let resolvedID = Self.resolveDevice(preferredID: self.preferredCameraID)?.uniqueID
+            if resolvedID != self.activeCameraID {
+                self.reconfigureVideoInput()
+            }
         }
     }
 
@@ -247,6 +321,7 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 
             guard let session = self.session, self.isConfigured else { return }
             self.lastProcessTime = 0
+            self.isFirstFrameAfterStart = true
             session.startRunning()
             self.isRunning = true
         }
@@ -271,7 +346,8 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             newSession.sessionPreset = .low
         }
 
-        guard let device = AVCaptureDevice.default(for: .video) else {
+        guard let device = Self.resolveDevice(preferredID: preferredCameraID) else {
+            activeCameraID = nil
             newSession.commitConfiguration()
             return
         }
@@ -283,7 +359,9 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 return
             }
             newSession.addInput(input)
+            activeCameraID = device.uniqueID
         } catch {
+            activeCameraID = nil
             newSession.commitConfiguration()
             return
         }
@@ -306,6 +384,37 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         self.isConfigured = true
     }
 
+    private func reconfigureVideoInput() {
+        guard let session else { return }
+        session.beginConfiguration()
+
+        for input in session.inputs {
+            if let deviceInput = input as? AVCaptureDeviceInput {
+                session.removeInput(deviceInput)
+            }
+        }
+
+        guard let newDevice = Self.resolveDevice(preferredID: preferredCameraID) else {
+            activeCameraID = nil
+            session.commitConfiguration()
+            return
+        }
+
+        do {
+            let newInput = try AVCaptureDeviceInput(device: newDevice)
+            if session.canAddInput(newInput) {
+                session.addInput(newInput)
+                activeCameraID = newDevice.uniqueID
+            } else {
+                activeCameraID = nil
+            }
+        } catch {
+            activeCameraID = nil
+        }
+
+        session.commitConfiguration()
+    }
+
     func captureOutput(
         _ output: AVCaptureOutput,
         didOutput sampleBuffer: CMSampleBuffer,
@@ -318,6 +427,8 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         var requests: [VNRequest] = []
+        let fastWarmupFrame = isFirstFrameAfterStart
+        isFirstFrameAfterStart = false
 
         var faceRequest: VNDetectFaceRectanglesRequest?
         if detectOrientation {
@@ -327,7 +438,7 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         }
 
         var handRequest: VNDetectHumanHandPoseRequest?
-        if detectGesture {
+        if detectGesture && !(fastWarmupFrame && detectOrientation) {
             let request = VNDetectHumanHandPoseRequest()
             request.maximumHandCount = 1
             handRequest = request
@@ -364,13 +475,52 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         let snapshot = VisionSnapshot(
             faceDetected: faceResult.faceDetected,
             isFacing: faceResult.isFacing,
-            gestureMatched: gestureMatched
+            gestureMatched: gestureMatched,
+            frameBrightness: measureFrameBrightness(pixelBuffer)
         )
 
         stateLock.lock()
         let callback = snapshotHandler
         stateLock.unlock()
         callback?(snapshot)
+    }
+
+    private func measureFrameBrightness(_ pixelBuffer: CVPixelBuffer) -> Double {
+        guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else {
+            return 1.0
+        }
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+
+        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+            return 1.0
+        }
+        let width = CVPixelBufferGetWidth(pixelBuffer)
+        let height = CVPixelBufferGetHeight(pixelBuffer)
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        guard width > 0, height > 0 else { return 1.0 }
+
+        let ptr = baseAddress.assumingMemoryBound(to: UInt8.self)
+        let stride = 16
+        var totalLuma: Double = 0
+        var count: Int = 0
+
+        var y = 0
+        while y < height {
+            let row = ptr + y * bytesPerRow
+            var x = 0
+            while x < width {
+                let offset = x * 4
+                let b = Double(row[offset])
+                let g = Double(row[offset + 1])
+                let r = Double(row[offset + 2])
+                totalLuma += (0.0722 * b + 0.7152 * g + 0.2126 * r) / 255.0
+                count += 1
+                x += stride
+            }
+            y += stride
+        }
+
+        return count > 0 ? totalLuma / Double(count) : 1.0
     }
 
     private func evaluateOrientation(observations: [VNFaceObservation]) -> (faceDetected: Bool, isFacing: Bool) {

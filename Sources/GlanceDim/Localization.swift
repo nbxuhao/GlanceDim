@@ -69,6 +69,20 @@ struct L10n: Sendable {
     var sectionGesture: String { zh ? "手势熄屏" : "Gesture Sleep" }
     var sectionPrivacy: String { zh ? "隐私与权限" : "Privacy & Permissions" }
 
+    var tabOrientation: String { zh ? "面向熄屏" : "Face-Away" }
+    var tabProtection: String { zh ? "免打扰" : "Protection" }
+    var tabGesture: String { zh ? "手势熄屏" : "Gestures" }
+    var tabGeneral: String { zh ? "通用" : "General" }
+
+    var sectionOrientationDetection: String { zh ? "朝向检测" : "Orientation Detection" }
+    var sectionDisplayBehavior: String { zh ? "熄屏表现" : "Display Behavior" }
+    var sectionSmartProtection: String { zh ? "智能免打扰" : "Smart Protection" }
+    var sectionProtectionRules: String { zh ? "保护策略" : "Protection Rules" }
+    var sectionAppWhitelist: String { zh ? "应用白名单" : "App Whitelist" }
+    var sectionGestureRecognition: String { zh ? "手势识别" : "Gesture Recognition" }
+    var sectionGestureTiming: String { zh ? "触发与冷却" : "Timing & Cooldown" }
+    var sectionPreferences: String { zh ? "偏好设置" : "Preferences" }
+
     // MARK: - General Controls
 
     var language: String { zh ? "语言" : "Language" }
@@ -96,6 +110,99 @@ struct L10n: Sendable {
     var smartProtection: String { zh ? "智能免打扰保护" : "Smart Protection" }
     var smartProtectionSubtitle: String {
         zh ? "键鼠活跃、播放视频或投屏时暂停倒计时" : "Pause on input, video playback, or mirroring"
+    }
+    var pauseCameraDuringProtection: String {
+        zh ? "免打扰时关闭摄像头" : "Pause Camera When Protected"
+    }
+    var pauseCameraDuringProtectionSubtitle: String {
+        zh ? "保护生效时显示蓝环并暂停采集，结束后自动恢复" : "Show blue ring and stop camera while protected"
+    }
+    var cameraPauseDelay: String {
+        zh ? "键鼠关闭摄像头延迟" : "Camera Release Delay"
+    }
+    var cameraPauseDelaySubtitle: String {
+        zh ? "键鼠活跃变蓝后持续多久再关闭摄像头，0 秒即立刻关闭" : "Wait before stopping camera on input (0s = immediate)"
+    }
+    var userInputGraceDelay: String {
+        zh ? "键鼠空闲等待" : "Input Idle Delay"
+    }
+    var userInputGraceDelaySubtitle: String {
+        zh ? "停止键鼠操作后等待多久恢复检测" : "Wait before resuming after keyboard/mouse stops"
+    }
+    var preDim: String { zh ? "熄屏前平滑预变暗" : "Pre-Dim Before Sleep" }
+    var preDimSubtitle: String {
+        zh ? "倒计时最后数秒柔和降低亮度，转回头即恢复" : "Gently dim before sleeping; restores on look-back"
+    }
+    var preDimDuration: String { zh ? "预变暗时长" : "Pre-Dim Duration" }
+    var preDimDurationSubtitle: String {
+        zh ? "熄屏前提前多久开始柔和降低屏幕亮度" : "How early to begin dimming before display sleep"
+    }
+    var preDimTimingMode: String { zh ? "预变暗时机" : "Pre-Dim Timing" }
+    func preDimTimingModeName(_ mode: PreDimTimingMode) -> String {
+        switch mode {
+        case .macOSNative: return zh ? "macOS 原生" : "macOS Native"
+        case .custom: return zh ? "自定义" : "Custom"
+        }
+    }
+    func preDimNativeSummary(leadSeconds: Double) -> String {
+        let formatted = leadSeconds.truncatingRemainder(dividingBy: 1) == 0
+            ? "\(Int(leadSeconds))"
+            : String(format: "%.1f", leadSeconds)
+        return zh
+            ? "按 25% 比例（当前提前 \(formatted) 秒，上限 30 秒）"
+            : "25% of delay (\(formatted)s now, max 30s)"
+    }
+    var powerMode: String { zh ? "电源策略" : "Power Mode" }
+    var powerModeAlways: String { zh ? "始终启用" : "Always" }
+    var powerModeBatteryOnly: String { zh ? "仅电池时" : "Battery Only" }
+    func powerModeName(_ policy: PowerModePolicy) -> String {
+        switch policy {
+        case .always: return powerModeAlways
+        case .batteryOnly: return powerModeBatteryOnly
+        }
+    }
+    var powerModeDescription: String {
+        zh ? "插电时自动暂停面向熄屏" : "Pause face-away sleep on AC power"
+    }
+    var lockScreenOnSleep: String { zh ? "熄屏时同时锁屏" : "Lock Screen on Sleep" }
+    var lockScreenOnSleepSubtitle: String {
+        zh ? "离开超时、手势或手动熄屏时同步锁定屏幕" : "Lock macOS whenever GlanceDim sleeps the display"
+    }
+    var lowLightProtection: String { zh ? "暗光环境防误熄屏" : "Low-Light Protection" }
+    var lowLightProtectionSubtitle: String {
+        zh ? "环境过暗无法识别人脸时自动保持常亮" : "Stay awake when the room is too dark to detect faces"
+    }
+    var appWhitelistSubtitle: String {
+        zh ? "前台使用以下应用时自动暂停面向熄屏" : "Pause face-away sleep when these apps are frontmost"
+    }
+    var addApp: String { zh ? "选择应用…" : "Choose App…" }
+    var addAppMenu: String { zh ? "添加" : "Add" }
+    var addRunningApp: String { zh ? "添加运行中" : "Running Apps" }
+    var runningAppsHeader: String { zh ? "当前运行中的应用" : "Running Apps" }
+    var removeAppTooltip: String { zh ? "移出白名单" : "Remove from Whitelist" }
+    var noWhitelistedApps: String { zh ? "暂未添加白名单应用" : "No whitelisted apps yet" }
+    var noWhitelistedAppsHint: String {
+        zh ? "点击右上角「添加」选择需要保持常亮的应用" : "Click Add above to keep specific apps awake"
+    }
+    var noOtherRunningApps: String { zh ? "无其他可添加应用" : "No other running apps" }
+    var cameraSelection: String {
+        zh ? "识别摄像头" : "Camera"
+    }
+    var cameraSelectionSubtitle: String {
+        zh ? "自动模式优先内置或有线摄像头，避免唤醒 iPhone" : "Auto prefers built-in/wired cameras and skips iPhone"
+    }
+    var cameraAutoLabel: String {
+        zh ? "自动（优先内置/有线）" : "Auto (Skip iPhone)"
+    }
+    var cameraDisconnectedLabel: String {
+        zh ? "已断开（回退自动）" : "Disconnected (Auto)"
+    }
+
+    func cameraOptionLabel(_ option: CameraOption) -> String {
+        if option.isContinuity && !option.name.localizedCaseInsensitiveContains("iPhone") {
+            return "\(option.name) (iPhone)"
+        }
+        return option.name
     }
 
     var gestureSleep: String { zh ? "手势熄屏" : "Gesture Sleep" }
@@ -152,6 +259,12 @@ struct L10n: Sendable {
                 return zh ? "防休眠中" : "Protected"
             case .screenMirroring:
                 return zh ? "投屏中" : "Mirroring"
+            case .whitelistedApp:
+                return zh ? "白名单" : "Whitelist"
+            case .onACPower:
+                return zh ? "插电中" : "Plugged In"
+            case .lowLight:
+                return zh ? "暗光保护" : "Low Light"
             }
         case .needsPermission, .permissionDenied:
             return zh ? "需权限" : "Access"
@@ -177,6 +290,12 @@ struct L10n: Sendable {
                 return zh ? "其他应用正在阻止休眠" : "App Keeping Display Awake"
             case .screenMirroring:
                 return zh ? "正在屏幕镜像 / 投屏" : "Screen Mirroring Active"
+            case .whitelistedApp(let appName):
+                return zh ? "正在使用 \(appName)" : "Using \(appName)"
+            case .onACPower:
+                return zh ? "已接入电源 · 保持常亮" : "On AC Power · Awake"
+            case .lowLight:
+                return zh ? "环境光线过暗 · 保持常亮" : "Low Light · Stay Awake"
             }
         case .gestureHolding(let remaining, _):
             return zh
@@ -203,17 +322,34 @@ struct L10n: Sendable {
         for status: AppModel.Status,
         isGestureActive: Bool,
         lastEvent: SleepTriggerReason?,
-        selectedGesture: SleepGesture
+        selectedGesture: SleepGesture,
+        cameraPausedForProtection: Bool = false
     ) -> String {
         if isGestureActive {
             return zh ? "保持当前手势以触发熄屏" : "Keep holding the gesture to sleep"
         }
         if case .awayDeferred(let reason) = status {
+            if cameraPausedForProtection {
+                switch reason {
+                case .userInputActive:
+                    return zh ? "已暂停摄像头采集，停止操作后恢复" : "Camera paused; resumes when idle"
+                case .externalAssertion, .screenMirroring, .whitelistedApp:
+                    return zh ? "已暂停摄像头采集，结束后自动恢复" : "Camera paused; resumes automatically"
+                case .onACPower:
+                    return zh ? "已暂停摄像头采集，拔掉电源后恢复" : "Camera paused; resumes on battery"
+                case .lowLight:
+                    return zh ? "环境光线不足，光线恢复后继续检测" : "Resumes detection when lighting improves"
+                }
+            }
             switch reason {
             case .userInputActive:
                 return zh ? "停止操作后重新开始未面向计时" : "Countdown resumes after input stops"
-            case .externalAssertion, .screenMirroring:
+            case .externalAssertion, .screenMirroring, .whitelistedApp:
                 return zh ? "已自动暂停未面向熄屏" : "Face-away sleep paused automatically"
+            case .onACPower:
+                return zh ? "仅电池模式生效，拔掉电源后恢复" : "Battery-only mode; resumes on battery"
+            case .lowLight:
+                return zh ? "环境光线不足，已自动暂停未面向熄屏" : "Too dark to detect; paused automatically"
             }
         }
         if let lastEvent {
