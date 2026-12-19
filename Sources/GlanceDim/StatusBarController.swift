@@ -15,6 +15,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     private let hostingView: NSHostingView<MenuBarView>
 
     private var statusCancellable: AnyCancellable?
+    private var languageCancellable: AnyCancellable?
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
     private var settingsWindow: NSWindow?
@@ -87,6 +88,12 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] status in
                 self?.handleStatusChange(status)
+            }
+
+        languageCancellable = model.$appLanguage
+            .receive(on: RunLoop.main)
+            .sink { [weak self] language in
+                self?.settingsWindow?.title = L10n(lang: language.resolved).settingsTitle
             }
     }
 
@@ -187,6 +194,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         closePanel()
 
         if let existing = settingsWindow {
+            existing.title = model.l10n.settingsTitle
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
             return
@@ -198,7 +206,7 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "GlanceDim 设置"
+        window.title = model.l10n.settingsTitle
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -243,6 +251,8 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         settingsWindow = nil
         statusCancellable?.cancel()
         statusCancellable = nil
+        languageCancellable?.cancel()
+        languageCancellable = nil
         NSStatusBar.system.removeStatusItem(statusItem)
     }
 

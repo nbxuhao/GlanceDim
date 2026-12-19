@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var model: AppModel
 
+    private var t: L10n { model.l10n }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             headerSection
@@ -29,9 +31,9 @@ struct SettingsView: View {
             StatusRingView(status: model.status, size: 28, lineWidth: 3.0)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("GlanceDim 设置")
+                Text(t.settingsTitle)
                     .font(.system(size: 16, weight: .semibold))
-                Text("精细调整朝向与手势识别参数")
+                Text(t.settingsSubtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -43,43 +45,63 @@ struct SettingsView: View {
 
     private var generalSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            settingsSectionHeader("通用")
+            settingsSectionHeader(t.sectionGeneral)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 8) {
-                    settingsRowIcon("power.circle.fill")
-                    Text("开机自动启动")
+                    settingsRowIcon("globe")
+                    Text(t.language)
                         .font(.system(size: 13))
                     Spacer()
-                    Toggle(
-                        "",
-                        isOn: Binding(
-                            get: { model.launchAtLogin },
-                            set: { model.setLaunchAtLogin($0) }
-                        )
+                    LiquidGlassMenuPicker(
+                        options: AppLanguage.allCases,
+                        selection: $model.appLanguage,
+                        label: { $0.displayName(in: t.lang) }
                     )
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .controlSize(.small)
                 }
 
-                if let note = model.launchAtLoginNote {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(note)
+                settingsRowHairline
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        settingsRowIcon("power.circle.fill")
+                        Text(t.launchAtLogin)
+                            .font(.system(size: 13))
+                        Spacer()
+                        Toggle(
+                            "",
+                            isOn: Binding(
+                                get: { model.launchAtLogin },
+                                set: { model.setLaunchAtLogin($0) }
+                            )
+                        )
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                    }
+
+                    if model.launchAtLoginState != .none {
+                        HStack(alignment: .center, spacing: 8) {
+                            Text(
+                                model.launchAtLoginState == .requiresApproval
+                                    ? t.loginItemApprovalNote
+                                    : t.loginItemFailedNote
+                            )
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
 
-                        if model.launchAtLoginRequiresApproval {
-                            Spacer(minLength: 4)
-                            Button("打开登录项设置") {
-                                model.openLoginItemsSettings()
+                            if model.launchAtLoginState == .requiresApproval {
+                                Spacer(minLength: 4)
+                                Button(t.openLoginItems) {
+                                    model.openLoginItemsSettings()
+                                }
+                                .controlSize(.mini)
+                                .liquidGlassButtonStyle()
                             }
-                            .controlSize(.mini)
-                            .liquidGlassButtonStyle()
                         }
+                        .padding(.leading, 24)
                     }
-                    .padding(.leading, 24)
                 }
             }
             .padding(14)
@@ -89,12 +111,12 @@ struct SettingsView: View {
 
     private var orientationSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            settingsSectionHeader("面向熄屏")
+            settingsSectionHeader(t.sectionOrientation)
 
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 8) {
                     settingsRowIcon("eye.fill")
-                    Text("启用面向熄屏")
+                    Text(t.enableOrientationSleep)
                         .font(.system(size: 13))
                     Spacer()
                     Toggle("", isOn: $model.orientationSleepEnabled)
@@ -107,7 +129,7 @@ struct SettingsView: View {
 
                 LiquidGlassDurationControl(
                     icon: "timer",
-                    title: "未面向熄屏时长",
+                    title: t.awayTimeout,
                     titleFontSize: 13,
                     value: Binding(
                         get: { Double(model.awayTimeoutSeconds) },
@@ -116,7 +138,8 @@ struct SettingsView: View {
                     sliderRange: Double(AppModel.awaySliderRange.lowerBound)...Double(AppModel.awaySliderRange.upperBound),
                     inputRange: Double(AppModel.awayInputRange.lowerBound)...Double(AppModel.awayInputRange.upperBound),
                     step: 1,
-                    isInteger: true
+                    isInteger: true,
+                    unit: t.secondsUnit
                 )
                 .opacity(model.orientationSleepEnabled ? 1 : 0.45)
                 .disabled(!model.orientationSleepEnabled)
@@ -126,10 +149,10 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         settingsRowIcon("scope")
-                        Text("朝向灵敏度")
+                        Text(t.orientationSensitivity)
                             .font(.system(size: 13))
                         Spacer()
-                        Text(model.sensitivity.description)
+                        Text(t.orientationSensitivityDescription(model.sensitivity))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -137,7 +160,7 @@ struct SettingsView: View {
                     LiquidGlassSegmentedControl(
                         options: OrientationSensitivity.allCases,
                         selection: $model.sensitivity,
-                        label: { $0.displayName }
+                        label: { t.orientationSensitivityName($0) }
                     )
                 }
                 .opacity(model.orientationSleepEnabled ? 1 : 0.45)
@@ -150,12 +173,12 @@ struct SettingsView: View {
 
     private var gestureSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            settingsSectionHeader("手势熄屏")
+            settingsSectionHeader(t.sectionGesture)
 
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 8) {
                     settingsRowIcon("hand.raised.fill")
-                    Text("启用手势熄屏")
+                    Text(t.enableGestureSleep)
                         .font(.system(size: 13))
                     Spacer()
                     Toggle("", isOn: $model.gestureEnabled)
@@ -168,13 +191,13 @@ struct SettingsView: View {
 
                 HStack(spacing: 8) {
                     settingsRowIcon("sparkles")
-                    Text("触发手势")
+                    Text(t.triggerGesture)
                         .font(.system(size: 13))
                     Spacer()
                     LiquidGlassMenuPicker(
                         options: SleepGesture.allCases,
                         selection: $model.selectedGesture,
-                        label: { $0.displayName }
+                        label: { t.gestureName($0) }
                     )
                 }
                 .opacity(model.gestureEnabled ? 1 : 0.45)
@@ -184,13 +207,14 @@ struct SettingsView: View {
 
                 LiquidGlassDurationControl(
                     icon: "hourglass",
-                    title: "手势触发时间",
+                    title: t.gestureHoldDuration,
                     titleFontSize: 13,
                     value: $model.gestureHoldDuration,
                     sliderRange: AppModel.gestureDurationRange,
                     inputRange: AppModel.gestureDurationRange,
                     step: 0.1,
-                    isInteger: false
+                    isInteger: false,
+                    unit: t.secondsUnit
                 )
                 .opacity(model.gestureEnabled ? 1 : 0.45)
                 .disabled(!model.gestureEnabled)
@@ -200,10 +224,10 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         settingsRowIcon("slider.horizontal.3")
-                        Text("手势灵敏度")
+                        Text(t.gestureSensitivity)
                             .font(.system(size: 13))
                         Spacer()
-                        Text(model.gestureSensitivity.description)
+                        Text(t.gestureSensitivityDescription(model.gestureSensitivity))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -211,7 +235,7 @@ struct SettingsView: View {
                     LiquidGlassSegmentedControl(
                         options: GestureSensitivity.allCases,
                         selection: $model.gestureSensitivity,
-                        label: { $0.displayName }
+                        label: { t.gestureSensitivityName($0) }
                     )
                 }
                 .opacity(model.gestureEnabled ? 1 : 0.45)
@@ -224,19 +248,19 @@ struct SettingsView: View {
 
     private var privacySection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            settingsSectionHeader("隐私与权限")
+            settingsSectionHeader(t.sectionPrivacy)
 
             HStack(alignment: .center, spacing: 12) {
                 settingsRowIcon("lock.shield.fill")
 
-                Text("所有朝向与手势识别均在本地实时完成，不会录制或上传任何画面。")
+                Text(t.privacyDescription)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Spacer(minLength: 8)
 
-                Button("摄像头权限设置") {
+                Button(t.cameraPrivacySettings) {
                     model.openCameraSettings()
                 }
                 .controlSize(.small)

@@ -7,6 +7,8 @@ struct MenuBarView: View {
     var onOpenSettings: (() -> Void)? = nil
     var onDismiss: (() -> Void)? = nil
 
+    private var t: L10n { model.l10n }
+
     var body: some View {
         ZStack {
             Color.clear
@@ -57,7 +59,7 @@ struct MenuBarView: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            Text("GlanceDim")
+            Text(t.appName)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -78,7 +80,7 @@ struct MenuBarView: View {
             Circle()
                 .fill(statusAccentColor)
                 .frame(width: 6, height: 6)
-            Text(statusBadgeText)
+            Text(t.badgeText(for: model.status))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.primary.opacity(0.9))
         }
@@ -91,15 +93,15 @@ struct MenuBarView: View {
 
     private var permissionBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("需要摄像头访问权限", systemImage: "exclamationmark.triangle.fill")
+            Label(t.permissionBannerTitle, systemImage: "exclamationmark.triangle.fill")
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(.orange)
 
-            Text("请在系统设置中允许 GlanceDim 使用摄像头。")
+            Text(t.permissionBannerBody)
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            Button("前往系统设置") {
+            Button(t.openSystemSettings) {
                 model.openCameraSettings()
             }
             .controlSize(.small)
@@ -118,15 +120,22 @@ struct MenuBarView: View {
                 StatusRingView(status: model.status, size: 40, lineWidth: 3.8)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(statusHeadline)
+                    Text(t.statusHeadline(for: model.status))
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.primary)
                         .monospacedDigit()
 
-                    Text(statusSubtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    Text(
+                        t.statusSubtitle(
+                            for: model.status,
+                            isGestureActive: isGestureActive,
+                            lastEvent: model.lastEvent,
+                            selectedGesture: model.selectedGesture
+                        )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
 
                 Spacer(minLength: 0)
@@ -150,7 +159,7 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 settingsRowIcon("eye.fill")
-                Text("面向熄屏")
+                Text(t.orientationSleep)
                     .font(.system(size: 12.5))
                 Spacer()
                 Toggle("", isOn: $model.orientationSleepEnabled)
@@ -163,7 +172,7 @@ struct MenuBarView: View {
 
             HStack(spacing: 8) {
                 settingsRowIcon("hand.raised.fill")
-                Text("手势熄屏")
+                Text(t.gestureSleep)
                     .font(.system(size: 12.5))
                 Spacer()
                 Toggle("", isOn: $model.gestureEnabled)
@@ -175,14 +184,14 @@ struct MenuBarView: View {
             if model.gestureEnabled {
                 HStack(spacing: 8) {
                     settingsRowIcon("sparkles")
-                    Text("触发手势")
+                    Text(t.triggerGesture)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.secondary)
                     Spacer()
                     LiquidGlassMenuPicker(
                         options: SleepGesture.allCases,
                         selection: $model.selectedGesture,
-                        label: { $0.displayName }
+                        label: { t.gestureName($0) }
                     )
                 }
             }
@@ -197,9 +206,9 @@ struct MenuBarView: View {
         GlassGroup(spacing: 8) {
             HStack(spacing: 8) {
                 Button {
-                    model.sleepNow(reason: "手动触发熄屏")
+                    model.sleepNow(reason: .manual)
                 } label: {
-                    Label("立即熄屏", systemImage: "moon.fill")
+                    Label(t.sleepNow, systemImage: "moon.fill")
                         .font(.system(size: 12, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 3)
@@ -209,7 +218,7 @@ struct MenuBarView: View {
                 Button {
                     onOpenSettings?()
                 } label: {
-                    Label("设置", systemImage: "gearshape.fill")
+                    Label(t.settings, systemImage: "gearshape.fill")
                         .font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 4)
                         .padding(.vertical, 3)
@@ -224,13 +233,13 @@ struct MenuBarView: View {
                         .padding(.horizontal, 2)
                         .padding(.vertical, 3)
                 }
-                .help("退出 GlanceDim")
+                .help(t.quitTooltip)
                 .liquidGlassButtonStyle()
             }
         }
     }
 
-    // MARK: - Status Presentation
+    // MARK: - Status Colors
 
     private var isGestureActive: Bool {
         if case .gestureHolding = model.status {
@@ -253,27 +262,6 @@ struct MenuBarView: View {
             return .orange
         case .permissionDenied:
             return .red
-        }
-    }
-
-    private var statusBadgeText: String {
-        switch model.status {
-        case .facing:
-            return "面向中"
-        case .away:
-            return "倒计时"
-        case .gestureHolding:
-            return "手势中"
-        case .gestureOnly:
-            return "仅手势"
-        case .idle:
-            return "已关闭"
-        case .paused:
-            return "已暂停"
-        case .screenAsleep:
-            return "已休眠"
-        case .needsPermission, .permissionDenied:
-            return "需权限"
         }
     }
 
@@ -308,58 +296,6 @@ struct MenuBarView: View {
             return .orange
         case .paused, .idle, .screenAsleep:
             return nil
-        }
-    }
-
-    private var statusHeadline: String {
-        switch model.status {
-        case .facing:
-            return "面向屏幕 · 保持常亮"
-        case .away(let remaining, _):
-            return "未面向屏幕 · \(remaining) 秒后熄屏"
-        case .gestureHolding(let remaining, _):
-            return String(format: "手势确认中 · %.1f 秒", max(0, remaining))
-        case .gestureOnly:
-            return "仅手势检测中"
-        case .idle:
-            return "检测功能已全部关闭"
-        case .paused:
-            return "监测已暂停"
-        case .screenAsleep:
-            return "屏幕已休眠"
-        case .needsPermission:
-            return "等待摄像头权限…"
-        case .permissionDenied:
-            return "需要摄像头权限"
-        }
-    }
-
-    private var statusSubtitle: String {
-        if isGestureActive {
-            return "保持当前手势以触发熄屏"
-        }
-        if let event = model.lastEventText {
-            return "上次操作：\(event)"
-        }
-        switch model.status {
-        case .facing:
-            return "头部朝向正对屏幕，已阻止休眠"
-        case .away:
-            return "转回屏幕即可自动取消倒计时"
-        case .gestureOnly:
-            return "对着摄像头做出 \(model.selectedGesture.displayName) 熄屏"
-        case .idle:
-            return "开启「面向熄屏」或「手势熄屏」开始使用"
-        case .paused:
-            return "开启右上角开关以恢复检测"
-        case .screenAsleep:
-            return "唤醒屏幕后自动恢复检测"
-        case .needsPermission:
-            return "请在系统弹窗中点击允许"
-        case .permissionDenied:
-            return "授权后即可启用检测"
-        case .gestureHolding:
-            return "保持当前手势以触发熄屏"
         }
     }
 }

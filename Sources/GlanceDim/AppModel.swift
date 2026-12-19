@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
 
     private enum DefaultsKey {
         static let isEnabled = "isEnabled"
+        static let appLanguage = "appLanguage"
         static let orientationSleepEnabled = "orientationSleepEnabled"
         static let awayTimeoutSeconds = "awayTimeoutSeconds"
         static let sensitivity = "orientationSensitivity"
@@ -37,6 +38,16 @@ final class AppModel: ObservableObject {
             UserDefaults.standard.set(isEnabled, forKey: DefaultsKey.isEnabled)
             applyState()
         }
+    }
+
+    @Published var appLanguage: AppLanguage {
+        didSet {
+            UserDefaults.standard.set(appLanguage.rawValue, forKey: DefaultsKey.appLanguage)
+        }
+    }
+
+    var l10n: L10n {
+        L10n(lang: appLanguage.resolved)
     }
 
     @Published var orientationSleepEnabled: Bool {
@@ -103,10 +114,9 @@ final class AppModel: ObservableObject {
 
     @Published var status: Status = .paused
     @Published var gestureHoldProgress: Double = 0
-    @Published var lastEventText: String?
+    @Published var lastEvent: SleepTriggerReason?
     @Published private(set) var launchAtLogin: Bool = false
-    @Published private(set) var launchAtLoginRequiresApproval: Bool = false
-    @Published private(set) var launchAtLoginNote: String? = nil
+    @Published private(set) var launchAtLoginState: LaunchAtLoginErrorState = .none
 
     private let engine = CameraVisionEngine()
     private let powerManager = DisplayPowerManager()
@@ -132,6 +142,13 @@ final class AppModel: ObservableObject {
             self.isEnabled = true
         } else {
             self.isEnabled = defaults.bool(forKey: DefaultsKey.isEnabled)
+        }
+
+        if let rawLanguage = defaults.string(forKey: DefaultsKey.appLanguage),
+           let parsedLanguage = AppLanguage(rawValue: rawLanguage) {
+            self.appLanguage = parsedLanguage
+        } else {
+            self.appLanguage = .system
         }
 
         if defaults.object(forKey: DefaultsKey.orientationSleepEnabled) == nil {
@@ -203,11 +220,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func sleepNow(reason: String = "手动触发熄屏") {
+    func sleepNow(reason: SleepTriggerReason = .manual) {
         cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
         awayStartDate = nil
         resetGestureHold()
-        lastEventText = reason
+        lastEvent = reason
         powerManager.sleepDisplayNow()
     }
 
@@ -221,20 +238,16 @@ final class AppModel: ObservableObject {
         switch SMAppService.mainApp.status {
         case .enabled:
             launchAtLogin = true
-            launchAtLoginRequiresApproval = false
-            launchAtLoginNote = nil
+            launchAtLoginState = .none
         case .requiresApproval:
             launchAtLogin = false
-            launchAtLoginRequiresApproval = true
-            launchAtLoginNote = "请在「系统设置 → 通用 → 登录项」中允许 GlanceDim"
+            launchAtLoginState = .requiresApproval
         case .notRegistered, .notFound:
             launchAtLogin = false
-            launchAtLoginRequiresApproval = false
-            launchAtLoginNote = nil
+            launchAtLoginState = .none
         @unknown default:
             launchAtLogin = false
-            launchAtLoginRequiresApproval = false
-            launchAtLoginNote = nil
+            launchAtLoginState = .none
         }
     }
 
@@ -248,7 +261,7 @@ final class AppModel: ObservableObject {
             refreshLaunchAtLoginStatus()
         } catch {
             refreshLaunchAtLoginStatus()
-            launchAtLoginNote = "设置失败，请通过 GlanceDim.app（建议移至「应用程序」）运行后重试"
+            launchAtLoginState = .failed
         }
     }
 
@@ -535,7 +548,7 @@ final class AppModel: ObservableObject {
                       self.pendingGestureSleep,
                       self.isEnabled,
                       !self.isScreenAsleep else { return }
-                self.sleepNow(reason: "手势触发熄屏")
+                self.sleepNow(reason: .gesture)
             }
         }
     }
@@ -558,7 +571,7 @@ final class AppModel: ObservableObject {
         status = .away(remaining: remaining, progress: progress)
 
         if elapsed >= total {
-            sleepNow(reason: "未面向超时熄屏")
+            sleepNow(reason: .awayTimeout)
         }
     }
 
