@@ -179,7 +179,7 @@ struct VisionSnapshot: Sendable {
 }
 
 final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private let visionQueue = DispatchQueue(label: "com.local.GlanceDim.vision", qos: .userInitiated)
+    private let visionQueue = DispatchQueue(label: "io.github.nbxuhao.GlanceDim.vision", qos: .userInitiated)
     private let stateLock = NSLock()
 
     private var session: AVCaptureSession?

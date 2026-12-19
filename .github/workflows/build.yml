@@ -1,0 +1,25 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build GlanceDim.app
+        run: |
+          chmod +x build_app.sh
+          ./build_app.sh
+
+      - name: Verify Info.plist, localizations, and signature
+        run: |
+          plutil -lint build/GlanceDim.app/Contents/Info.plist
+          plutil -lint build/GlanceDim.app/Contents/Resources/en.lproj/InfoPlist.strings
+          plutil -lint build/GlanceDim.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings
+          codesign --verify --deep --strict --verbose=2 build/GlanceDim.app

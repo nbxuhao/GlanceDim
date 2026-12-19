@@ -180,21 +180,6 @@ struct MenuBarView: View {
                     .labelsHidden()
                     .controlSize(.small)
             }
-
-            if model.gestureEnabled {
-                HStack(spacing: 8) {
-                    settingsRowIcon("sparkles")
-                    Text(t.triggerGesture)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    LiquidGlassMenuPicker(
-                        options: SleepGesture.allCases,
-                        selection: $model.selectedGesture,
-                        label: { t.gestureName($0) }
-                    )
-                }
-            }
         }
         .padding(12)
         .recessedSurface(cornerRadius: 16)

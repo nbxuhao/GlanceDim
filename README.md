@@ -2,56 +2,64 @@
   <img src="Resources/AppIcon.png" width="128" alt="GlanceDim Icon" />
 </p>
 
-# GlanceDim
+<h1 align="center">GlanceDim</h1>
 
-一个简洁的原生 macOS 菜单栏应用，采用 Liquid Glass 风格界面，基于 Swift、SwiftUI、AVFoundation、Vision 和 IOKit 构建。
+<p align="center">
+  English | <a href="README_ZH.md">简体中文</a>
+</p>
 
-## 功能
+<p align="center">
+  A minimal, native macOS menu bar utility built with Swift, SwiftUI, AVFoundation, Vision, IOKit, and ServiceManagement.<br />
+  Keeps your display awake while you face it, dims it when you turn away, and lets you sleep instantly with hand gestures.
+</p>
 
-- **常驻菜单栏纯动画环形指示器**：不在 Dock 显示图标，状态栏仅展示简洁的动态圆环（无读秒数字）：
-  - 绿色圆环：面向屏幕，保持常亮
-  - 黄色倒计时圆环动画：未面向屏幕，正在倒计时熄屏
-  - 黄色进度圆环动画（带中心圆点）：手势确认中
-  - 青色圆环：仅手势检测中
-  - 灰色圆环：监测已暂停、全部关闭或屏幕已休眠
-- **原生圆角 Liquid Glass 下拉面板与独立设置窗口**：状态栏下拉栏采用无边框悬浮 `24pt` 连续圆角液态玻璃窗口，仅保留实时状态与常用开关（面向熄屏 / 手势熄屏 / 触发手势）；未面向熄屏时长、灵敏度、手势触发时间、**开机自动启动**（`SMAppService`）以及 **多语言切换（跟随系统 / 简体中文 / English）** 收纳在独立的「设置」窗口中。
-- **独立「面向熄屏」开关**：可与手势熄屏分别独立开关；仅开手势熄屏时自动关闭人脸检测，全部关闭时自动释放摄像头。
-- **面向屏幕保持常亮**：通过 macOS 原生 Vision 人脸与头部朝向检测（yaw / pitch），在您面向屏幕时阻止显示器休眠。
-- **离开自动熄屏**：未面向屏幕时开始倒计时，达到设定时长后自动熄屏（无刻度顺滑滑轨 **5–60 秒**，直接输入支持 **5–300 秒**）。
-- **朝向检测灵敏度**：支持 **宽松 / 标准 / 严格** 三档头部角度阈值调节，适配多屏与单屏场景。
-- **手势熄屏与触发参数设置**：支持通过 macOS 原生手部关键点检测识别以下 7 种手势，触发保持时间支持无刻度顺滑滑轨 + 直接输入（**0.5–3.0 秒**），并提供 **宽松 / 标准 / 严格** 三档手势灵敏度调节（含单帧容错防抖与熄屏后 5 秒冷却）：
-  - 张开手掌 ✋
-  - 比耶手势 ✌️
-  - 握拳 ✊
-  - 竖大拇指 👍
-  - OK 手势 👌
-  - 摇滚手势 🤘
-  - 666 手势 🤙
-- **屏幕休眠联动**：熄屏时自动关闭摄像头并释放唤醒锁，唤醒后自动恢复检测。
+## Features
 
-## 构建
+- **Menu Bar Animated Ring Indicator** — Lives quietly in the menu bar (no Dock icon) with a pure animated ring and no distracting countdown digits:
+  - **Green ring**: Facing the display; sleep prevented
+  - **Amber depleting arc**: Facing away; counting down to sleep
+  - **Amber filling arc with center dot**: Holding a sleep gesture
+  - **Teal ring**: Gesture detection only
+  - **Gray ring**: Paused, all detection off, or display asleep
+  - **Smooth recovery animation**: Turning back toward the screen smoothly closes and blends the amber arc back to green
+- **Native Liquid Glass UI** — Floating `24pt` continuous-corner Liquid Glass dropdown containing only live status and the two core toggles (**Face-Away Sleep** and **Gesture Sleep**). Uses native macOS 26 Liquid Glass APIs with automatic `.ultraThinMaterial` fallback on macOS 14–15.
+- **Dedicated Settings Window** — Clean native Liquid Glass Settings panel for:
+  - **Language**: System / English / 简体中文 (instant hot-switching)
+  - **Launch at Login**: Native `SMAppService.mainApp` integration
+  - **Face-Away Sleep**: Enable toggle, smooth continuous slider (`5–60s`, direct input up to `300s`), and 3-level orientation sensitivity (**Relaxed / Balanced / Strict**)
+  - **Gesture Sleep**: Enable toggle, 7 native Vision hand gestures, hold duration (`0.5–3.0s`), and 3-level gesture sensitivity (**Relaxed / Balanced / Strict**)
+  - **Privacy & Permissions**: Quick shortcut to System Settings → Camera
+- **7 Native Vision Hand Gestures** — Scale-invariant on-device hand-pose recognition with single-frame debounce and a 5-second post-sleep cooldown:
+  - Open Palm ✋
+  - Peace Sign ✌️
+  - Fist ✊
+  - Thumbs Up 👍
+  - OK Sign 👌
+  - Rock On 🤘
+  - Shaka 🤙
+- **Automatic Sleep/Wake Handling** — Stops the camera and releases wake assertions whenever the display sleeps, and automatically resumes on wake.
 
-需要 macOS 14.0+ 和 Xcode / Swift 工具链（macOS 26+ 自动启用原生 Liquid Glass API，旧版本自动回退至半透明磨砂玻璃材质）：
+## Requirements
+
+- macOS 14.0 or later (native Liquid Glass styling enabled automatically on macOS 26+)
+- Xcode / Swift 6 toolchain
+
+## Build & Run
 
 ```bash
 chmod +x build_app.sh
 ./build_app.sh
-```
-
-构建完成后应用位于：
-
-```text
-build/GlanceDim.app
-```
-
-## 运行
-
-```bash
 open build/GlanceDim.app
 ```
 
-首次启动时，系统会请求摄像头权限。若拒绝后想重新开启，可在 **系统设置 → 隐私与安全性 → 摄像头** 中勾选 `GlanceDim`。
+> **Tip**: Move `GlanceDim.app` to `/Applications` before enabling **Launch at Login**.
 
-## 隐私说明
+On first launch, grant camera access when prompted. You can manage it anytime in **System Settings → Privacy & Security → Camera**.
 
-所有画面分析和手势识别均在本地设备上通过 Apple Vision 框架实时完成，不会保存、录制或上传任何摄像头画面或图像数据。
+## Privacy
+
+All face-orientation and hand-gesture analysis runs 100% locally on-device using Apple's Vision framework. GlanceDim never records, saves, or uploads any camera frames or personal data.
+
+## License
+
+[MIT](LICENSE)

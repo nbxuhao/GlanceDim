@@ -29,13 +29,26 @@ if [[ -f "${PROJECT_DIR}/Resources/AppIcon.icns" ]]; then
     cp "${PROJECT_DIR}/Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
 fi
 
+for lproj in en.lproj zh-Hans.lproj; do
+    if [[ -d "${PROJECT_DIR}/Resources/${lproj}" ]]; then
+        cp -R "${PROJECT_DIR}/Resources/${lproj}" "${RESOURCES_DIR}/${lproj}"
+    fi
+done
+
 cat > "${CONTENTS_DIR}/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
     <key>CFBundleIdentifier</key>
-    <string>com.local.GlanceDim</string>
+    <string>io.github.nbxuhao.GlanceDim</string>
     <key>CFBundleName</key>
     <string>GlanceDim</string>
     <key>CFBundleDisplayName</key>
@@ -55,7 +68,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'EOF'
     <key>LSUIElement</key>
     <true/>
     <key>NSCameraUsageDescription</key>
-    <string>GlanceDim 需要使用摄像头来检测您是否面向屏幕以及识别熄屏手势，所有识别均在本地完成，不会上传或保存任何画面。</string>
+    <string>GlanceDim uses the camera locally on-device to detect whether you are facing the display and to recognize sleep gestures. No video or images are ever recorded or uploaded.</string>
 </dict>
 </plist>
 EOF
