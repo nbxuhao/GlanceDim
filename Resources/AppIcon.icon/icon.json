@@ -1,0 +1,52 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.97255,0.98039,0.99216,1.00000",
+          "srgb:0.89412,0.92549,0.96471,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10588,0.12941,0.18824,1.00000",
+          "srgb:0.05098,0.06667,0.10196,1.00000"
+        ]
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "ring-light.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "ring-dark.png"
+            }
+          ],
+          "name": "Ring"
+        }
+      ],
+      "lighting": "individual",
+      "name": "GlanceDim Ring",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.35
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

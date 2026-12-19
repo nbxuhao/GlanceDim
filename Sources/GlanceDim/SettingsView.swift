@@ -277,6 +277,32 @@ struct SettingsView: View {
                 }
                 .opacity(model.gestureEnabled ? 1 : 0.45)
                 .disabled(!model.gestureEnabled)
+
+                settingsRowHairline
+
+                VStack(alignment: .leading, spacing: 4) {
+                    LiquidGlassDurationControl(
+                        icon: "clock.arrow.circlepath",
+                        title: t.gestureWakeCooldown,
+                        titleFontSize: 13,
+                        value: Binding(
+                            get: { Double(model.wakeCooldownSeconds) },
+                            set: { model.wakeCooldownSeconds = Int($0.rounded()) }
+                        ),
+                        sliderRange: Double(AppModel.wakeCooldownSliderRange.lowerBound)...Double(AppModel.wakeCooldownSliderRange.upperBound),
+                        inputRange: Double(AppModel.wakeCooldownInputRange.lowerBound)...Double(AppModel.wakeCooldownInputRange.upperBound),
+                        step: 1,
+                        isInteger: true,
+                        unit: t.secondsUnit
+                    )
+
+                    Text(t.gestureWakeCooldownSubtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 24)
+                }
+                .opacity(model.gestureEnabled ? 1 : 0.45)
+                .disabled(!model.gestureEnabled)
             }
             .padding(14)
             .recessedSurface(cornerRadius: 16)

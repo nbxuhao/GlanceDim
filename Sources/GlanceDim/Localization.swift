@@ -103,6 +103,10 @@ struct L10n: Sendable {
     var triggerGesture: String { zh ? "触发手势" : "Trigger Gesture" }
     var gestureHoldDuration: String { zh ? "手势触发时间" : "Hold Duration" }
     var gestureSensitivity: String { zh ? "手势灵敏度" : "Gesture Sensitivity" }
+    var gestureWakeCooldown: String { zh ? "唤醒后冷却时间" : "Wake Cooldown" }
+    var gestureWakeCooldownSubtitle: String {
+        zh ? "亮屏或解锁后暂缓手势熄屏，设为 0 秒则不等待" : "Delay gesture sleep after wake or unlock (0s = off)"
+    }
 
     var secondsUnit: String { zh ? "秒" : "s" }
 

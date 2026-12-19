@@ -77,66 +77,77 @@ enum GestureSensitivity: String, CaseIterable, Identifiable, Sendable {
     var minConfidence: Float {
         switch self {
         case .loose:
-            return 0.20
+            return 0.35
         case .standard:
-            return 0.30
+            return 0.50
         case .strict:
-            return 0.45
+            return 0.65
         }
     }
 
     var extendedRatio: Double {
         switch self {
         case .loose:
-            return 1.08
+            return 1.18
         case .standard:
-            return 1.15
+            return 1.26
         case .strict:
-            return 1.22
+            return 1.34
         }
     }
 
     var curledRatio: Double {
         switch self {
         case .loose:
-            return 1.12
-        case .standard:
-            return 1.05
-        case .strict:
             return 0.98
+        case .standard:
+            return 0.90
+        case .strict:
+            return 0.82
         }
     }
 
     var thumbExtendedRatio: Double {
         switch self {
         case .loose:
-            return 1.04
+            return 1.10
         case .standard:
-            return 1.08
+            return 1.16
         case .strict:
-            return 1.14
+            return 1.22
         }
     }
 
     var fistThumbRatio: Double {
         switch self {
         case .loose:
-            return 0.98
+            return 0.78
         case .standard:
-            return 0.85
+            return 0.66
         case .strict:
-            return 0.72
+            return 0.55
         }
     }
 
     var okPinchRatio: Double {
         switch self {
         case .loose:
-            return 0.45
+            return 0.34
         case .standard:
-            return 0.35
-        case .strict:
             return 0.26
+        case .strict:
+            return 0.20
+        }
+    }
+
+    var minHandScale: Double {
+        switch self {
+        case .loose:
+            return 0.06
+        case .standard:
+            return 0.08
+        case .strict:
+            return 0.10
         }
     }
 }
@@ -434,11 +445,12 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             return distance(thumbTip, littleMCP) > distance(thumbIP, littleMCP) * config.thumbExtendedRatio
         }
 
-        func computeHandScale() -> Double? {
-            guard let middleMCP = validPoint(.middleMCP) else {
-                return nil
-            }
-            return max(0.05, distance(middleMCP, wrist))
+        guard let middleMCP = validPoint(.middleMCP) else {
+            return false
+        }
+        let handScale = distance(middleMCP, wrist)
+        guard handScale >= config.minHandScale else {
+            return false
         }
 
         switch target {
@@ -457,8 +469,7 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 
         case .fist:
             guard let thumbTip = validPoint(.thumbTip),
-                  let indexMCP = validPoint(.indexMCP),
-                  let handScale = computeHandScale() else {
+                  let indexMCP = validPoint(.indexMCP) else {
                 return false
             }
             let thumbTucked = distance(thumbTip, indexMCP) < handScale * config.fistThumbRatio
@@ -484,8 +495,7 @@ final class CameraVisionEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDe
                 && isFingerCurled(tip: littleTip, pip: littlePIP)
 
         case .okSign:
-            guard let thumbTip = validPoint(.thumbTip),
-                  let handScale = computeHandScale() else {
+            guard let thumbTip = validPoint(.thumbTip) else {
                 return false
             }
             let pinchClose = distance(thumbTip, indexTip) < handScale * config.okPinchRatio

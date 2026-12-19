@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     static let awaySliderRange: ClosedRange<Int> = 5...60
     static let awayInputRange: ClosedRange<Int> = 5...300
     static let gestureDurationRange: ClosedRange<Double> = 0.5...3.0
+    static let wakeCooldownSliderRange: ClosedRange<Int> = 0...15
+    static let wakeCooldownInputRange: ClosedRange<Int> = 0...60
 
     private enum DefaultsKey {
         static let isEnabled = "isEnabled"
@@ -34,6 +36,7 @@ final class AppModel: ObservableObject {
         static let selectedGesture = "selectedGesture"
         static let gestureHoldDuration = "gestureHoldDuration"
         static let gestureSensitivity = "gestureSensitivity"
+        static let wakeCooldownSeconds = "wakeCooldownSeconds"
     }
 
     @Published var isEnabled: Bool {
@@ -124,6 +127,16 @@ final class AppModel: ObservableObject {
         }
     }
 
+    @Published var wakeCooldownSeconds: Int {
+        didSet {
+            UserDefaults.standard.set(wakeCooldownSeconds, forKey: DefaultsKey.wakeCooldownSeconds)
+            let maxCooldown = Date().addingTimeInterval(TimeInterval(max(0, wakeCooldownSeconds)))
+            if cooldownUntil > maxCooldown {
+                cooldownUntil = maxCooldown
+            }
+        }
+    }
+
     @Published var status: Status = .paused
     @Published var gestureHoldProgress: Double = 0
     @Published var lastEvent: SleepTriggerReason?
@@ -141,6 +154,7 @@ final class AppModel: ObservableObject {
     private var awayStartDate: Date?
     private var gestureHoldStartDate: Date?
     private var lastGestureSeenDate: Date?
+    private var consecutiveGestureMatches = 0
     private var pendingGestureSleep = false
     private var cooldownUntil: Date = .distantPast
     private var lastExternalCheckDate: Date = .distantPast
@@ -148,7 +162,7 @@ final class AppModel: ObservableObject {
 
     private let externalCheckInterval: TimeInterval = 0.4
     private let gestureGraceInterval: TimeInterval = 0.4
-    private let postSleepCooldown: TimeInterval = 5.0
+    private let requiredGestureStartFrames = 2
 
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
@@ -224,6 +238,13 @@ final class AppModel: ObservableObject {
             self.gestureSensitivity = .standard
         }
 
+        if defaults.object(forKey: DefaultsKey.wakeCooldownSeconds) != nil {
+            let storedCooldown = defaults.integer(forKey: DefaultsKey.wakeCooldownSeconds)
+            self.wakeCooldownSeconds = min(max(storedCooldown, Self.wakeCooldownInputRange.lowerBound), Self.wakeCooldownInputRange.upperBound)
+        } else {
+            self.wakeCooldownSeconds = 5
+        }
+
         pushEngineConfiguration()
         engine.onSnapshot = { [weak self] snapshot in
             Task { @MainActor in
@@ -246,7 +267,7 @@ final class AppModel: ObservableObject {
     }
 
     func sleepNow(reason: SleepTriggerReason = .manual) {
-        cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
+        cooldownUntil = Date().addingTimeInterval(TimeInterval(max(0, wakeCooldownSeconds)))
         awayEnteredDate = nil
         awayStartDate = nil
         resetGestureHold()
@@ -335,6 +356,7 @@ final class AppModel: ObservableObject {
     private func resetGestureHold() {
         gestureHoldStartDate = nil
         lastGestureSeenDate = nil
+        consecutiveGestureMatches = 0
         pendingGestureSleep = false
         gestureHoldProgress = 0
     }
@@ -420,7 +442,7 @@ final class AppModel: ObservableObject {
         isCurrentlyFacing = false
         lastExternalCheckDate = .distantPast
         cachedExternalDeferReason = nil
-        cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
+        cooldownUntil = Date().addingTimeInterval(TimeInterval(max(0, wakeCooldownSeconds)))
         applyState()
     }
 
@@ -443,7 +465,7 @@ final class AppModel: ObservableObject {
         isCurrentlyFacing = false
         lastExternalCheckDate = .distantPast
         cachedExternalDeferReason = nil
-        cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
+        cooldownUntil = Date().addingTimeInterval(TimeInterval(max(0, wakeCooldownSeconds)))
         applyState()
     }
 
@@ -567,12 +589,21 @@ final class AppModel: ObservableObject {
         }
 
         if gestureEnabled && snapshot.gestureMatched && now >= cooldownUntil {
-            lastGestureSeenDate = now
+            consecutiveGestureMatches += 1
             if gestureHoldStartDate == nil {
-                gestureHoldStartDate = now
+                if consecutiveGestureMatches >= requiredGestureStartFrames {
+                    gestureHoldStartDate = now
+                    lastGestureSeenDate = now
+                    updateGestureHoldState(now: now)
+                    return
+                }
+            } else {
+                lastGestureSeenDate = now
+                updateGestureHoldState(now: now)
+                return
             }
-            updateGestureHoldState(now: now)
-            return
+        } else {
+            consecutiveGestureMatches = 0
         }
 
         if let lastSeen = lastGestureSeenDate,

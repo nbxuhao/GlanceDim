@@ -27,15 +27,47 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 cp "${BIN_PATH}" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 
+HAS_ASSETS_CAR=0
+if [[ -d "${PROJECT_DIR}/Resources/AppIcon.icon" ]] && xcrun --find actool >/dev/null 2>&1; then
+    echo "==> Compiling adaptive AppIcon.icon..."
+    ICON_PLIST_TMP="$(mktemp -t glancedim_icon_plist.XXXXXX)"
+    if xcrun actool "${PROJECT_DIR}/Resources/AppIcon.icon" \
+        --compile "${RESOURCES_DIR}" \
+        --platform macosx \
+        --minimum-deployment-target 14.0 \
+        --app-icon AppIcon \
+        --output-partial-info-plist "${ICON_PLIST_TMP}" >/dev/null; then
+        rm -f "${ICON_PLIST_TMP}"
+        if [[ -f "${RESOURCES_DIR}/Assets.car" ]]; then
+            HAS_ASSETS_CAR=1
+        fi
+    else
+        rm -f "${ICON_PLIST_TMP}"
+        echo "Warning: actool failed; falling back to prebuilt AppIcon.icns" >&2
+    fi
+fi
+
+# Always prefer the full-resolution AppIcon.icns (all 10 macOS sizes) for legacy fallback
 if [[ -f "${PROJECT_DIR}/Resources/AppIcon.icns" ]]; then
     cp "${PROJECT_DIR}/Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
 fi
+
+for icon_png in AppIcon.png AppIcon-Dark.png; do
+    if [[ -f "${PROJECT_DIR}/Resources/${icon_png}" ]]; then
+        cp "${PROJECT_DIR}/Resources/${icon_png}" "${RESOURCES_DIR}/${icon_png}"
+    fi
+done
 
 for lproj in en.lproj zh-Hans.lproj; do
     if [[ -d "${PROJECT_DIR}/Resources/${lproj}" ]]; then
         cp -R "${PROJECT_DIR}/Resources/${lproj}" "${RESOURCES_DIR}/${lproj}"
     fi
 done
+
+ICON_NAME_PLIST=""
+if [[ "${HAS_ASSETS_CAR}" == "1" ]]; then
+    ICON_NAME_PLIST=$'    <key>CFBundleIconName</key>\n    <string>AppIcon</string>'
+fi
 
 cat > "${CONTENTS_DIR}/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,6 +91,7 @@ cat > "${CONTENTS_DIR}/Info.plist" <<EOF
     <string>GlanceDim</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
+${ICON_NAME_PLIST}
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -77,6 +110,7 @@ EOF
 
 echo "==> Signing ${APP_BUNDLE} (ad-hoc)..."
 codesign --force --deep --sign - "${APP_BUNDLE}"
+touch "${APP_BUNDLE}"
 
 echo "==> Done! Built app at:"
 echo "    ${APP_BUNDLE}"
