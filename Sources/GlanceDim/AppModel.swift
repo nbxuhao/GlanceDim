@@ -11,8 +11,10 @@ final class AppModel: ObservableObject {
         case needsPermission
         case permissionDenied
         case screenAsleep
+        case screenLocked
         case facing
         case away(remaining: Int, progress: Double)
+        case awayDeferred(OrientationDeferReason)
         case gestureOnly
         case gestureHolding(remaining: Double, progress: Double)
     }
@@ -25,6 +27,7 @@ final class AppModel: ObservableObject {
         static let isEnabled = "isEnabled"
         static let appLanguage = "appLanguage"
         static let orientationSleepEnabled = "orientationSleepEnabled"
+        static let smartProtectionEnabled = "smartProtectionEnabled"
         static let awayTimeoutSeconds = "awayTimeoutSeconds"
         static let sensitivity = "orientationSensitivity"
         static let gestureEnabled = "gestureEnabled"
@@ -59,6 +62,15 @@ final class AppModel: ObservableObject {
                 powerManager.setPreventDisplaySleep(false)
             }
             applyState()
+        }
+    }
+
+    @Published var smartProtectionEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(smartProtectionEnabled, forKey: DefaultsKey.smartProtectionEnabled)
+            lastExternalCheckDate = .distantPast
+            cachedExternalDeferReason = nil
+            restoreOrientationStatus()
         }
     }
 
@@ -123,18 +135,25 @@ final class AppModel: ObservableObject {
 
     private var timer: Timer?
     private var isScreenAsleep = false
+    private var isScreenLocked = false
     private var isCurrentlyFacing = false
+    private var awayEnteredDate: Date?
     private var awayStartDate: Date?
     private var gestureHoldStartDate: Date?
     private var lastGestureSeenDate: Date?
     private var pendingGestureSleep = false
     private var cooldownUntil: Date = .distantPast
+    private var lastExternalCheckDate: Date = .distantPast
+    private var cachedExternalDeferReason: OrientationDeferReason?
 
+    private let externalCheckInterval: TimeInterval = 0.4
     private let gestureGraceInterval: TimeInterval = 0.4
     private let postSleepCooldown: TimeInterval = 5.0
 
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var lockObserver: NSObjectProtocol?
+    private var unlockObserver: NSObjectProtocol?
 
     init() {
         let defaults = UserDefaults.standard
@@ -155,6 +174,12 @@ final class AppModel: ObservableObject {
             self.orientationSleepEnabled = true
         } else {
             self.orientationSleepEnabled = defaults.bool(forKey: DefaultsKey.orientationSleepEnabled)
+        }
+
+        if defaults.object(forKey: DefaultsKey.smartProtectionEnabled) == nil {
+            self.smartProtectionEnabled = true
+        } else {
+            self.smartProtectionEnabled = defaults.bool(forKey: DefaultsKey.smartProtectionEnabled)
         }
 
         let storedTimeout = defaults.integer(forKey: DefaultsKey.awayTimeoutSeconds)
@@ -222,6 +247,7 @@ final class AppModel: ObservableObject {
 
     func sleepNow(reason: SleepTriggerReason = .manual) {
         cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
+        awayEnteredDate = nil
         awayStartDate = nil
         resetGestureHold()
         lastEvent = reason
@@ -282,6 +308,16 @@ final class AppModel: ObservableObject {
             self.wakeObserver = nil
         }
 
+        let distributedCenter = DistributedNotificationCenter.default()
+        if let lockObserver {
+            distributedCenter.removeObserver(lockObserver)
+            self.lockObserver = nil
+        }
+        if let unlockObserver {
+            distributedCenter.removeObserver(unlockObserver)
+            self.unlockObserver = nil
+        }
+
         engine.stop()
         powerManager.cleanup()
     }
@@ -304,7 +340,7 @@ final class AppModel: ObservableObject {
     }
 
     private func restoreOrientationStatus() {
-        guard isEnabled, !isScreenAsleep else { return }
+        guard isEnabled, !isScreenAsleep, !isScreenLocked else { return }
 
         if !orientationSleepEnabled {
             status = gestureEnabled ? .gestureOnly : .idle
@@ -342,10 +378,32 @@ final class AppModel: ObservableObject {
                 self?.handleScreenWake()
             }
         }
+
+        let distributedCenter = DistributedNotificationCenter.default()
+        lockObserver = distributedCenter.addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleScreenLock()
+            }
+        }
+
+        unlockObserver = distributedCenter.addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleScreenUnlock()
+            }
+        }
     }
 
     private func handleScreenSleep() {
         isScreenAsleep = true
+        awayEnteredDate = nil
         awayStartDate = nil
         resetGestureHold()
         isCurrentlyFacing = false
@@ -356,9 +414,35 @@ final class AppModel: ObservableObject {
 
     private func handleScreenWake() {
         isScreenAsleep = false
+        awayEnteredDate = nil
         awayStartDate = nil
         resetGestureHold()
         isCurrentlyFacing = false
+        lastExternalCheckDate = .distantPast
+        cachedExternalDeferReason = nil
+        cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
+        applyState()
+    }
+
+    private func handleScreenLock() {
+        isScreenLocked = true
+        awayEnteredDate = nil
+        awayStartDate = nil
+        resetGestureHold()
+        isCurrentlyFacing = false
+        engine.stop()
+        powerManager.setPreventDisplaySleep(false)
+        status = .screenLocked
+    }
+
+    private func handleScreenUnlock() {
+        isScreenLocked = false
+        awayEnteredDate = nil
+        awayStartDate = nil
+        resetGestureHold()
+        isCurrentlyFacing = false
+        lastExternalCheckDate = .distantPast
+        cachedExternalDeferReason = nil
         cooldownUntil = Date().addingTimeInterval(postSleepCooldown)
         applyState()
     }
@@ -371,7 +455,15 @@ final class AppModel: ObservableObject {
             return
         }
 
+        if isScreenLocked {
+            engine.stop()
+            powerManager.setPreventDisplaySleep(false)
+            status = .screenLocked
+            return
+        }
+
         guard isEnabled else {
+            awayEnteredDate = nil
             awayStartDate = nil
             resetGestureHold()
             isCurrentlyFacing = false
@@ -382,6 +474,7 @@ final class AppModel: ObservableObject {
         }
 
         guard orientationSleepEnabled || gestureEnabled else {
+            awayEnteredDate = nil
             awayStartDate = nil
             resetGestureHold()
             isCurrentlyFacing = false
@@ -404,6 +497,7 @@ final class AppModel: ObservableObject {
                 let remaining = max(0, gestureHoldDuration - elapsed)
                 status = .gestureHolding(remaining: remaining, progress: progress)
             } else if !orientationSleepEnabled {
+                awayEnteredDate = nil
                 awayStartDate = nil
                 isCurrentlyFacing = false
                 powerManager.setPreventDisplaySleep(false)
@@ -411,8 +505,9 @@ final class AppModel: ObservableObject {
             } else if isCurrentlyFacing {
                 status = .facing
             } else if awayStartDate == nil {
-                awayStartDate = Date()
-                status = .away(remaining: awayTimeoutSeconds, progress: 1.0)
+                awayEnteredDate = Date()
+                lastExternalCheckDate = .distantPast
+                updateCountdownIfAway()
             }
         case .notDetermined:
             engine.stop()
@@ -440,24 +535,27 @@ final class AppModel: ObservableObject {
     }
 
     private func handleSnapshot(_ snapshot: VisionSnapshot) {
-        guard isEnabled, !isScreenAsleep else { return }
+        guard isEnabled, !isScreenAsleep, !isScreenLocked else { return }
 
         let now = Date()
 
         if orientationSleepEnabled {
             if snapshot.isFacing {
                 isCurrentlyFacing = true
+                awayEnteredDate = nil
                 awayStartDate = nil
                 powerManager.setPreventDisplaySleep(true)
             } else {
                 isCurrentlyFacing = false
                 powerManager.setPreventDisplaySleep(false)
-                if awayStartDate == nil {
-                    awayStartDate = now
+                if awayEnteredDate == nil {
+                    awayEnteredDate = now
+                    lastExternalCheckDate = .distantPast
                 }
             }
         } else {
             isCurrentlyFacing = false
+            awayEnteredDate = nil
             awayStartDate = nil
             powerManager.setPreventDisplaySleep(false)
         }
@@ -494,7 +592,7 @@ final class AppModel: ObservableObject {
     }
 
     private func tick() {
-        guard isEnabled, !isScreenAsleep else { return }
+        guard isEnabled, !isScreenAsleep, !isScreenLocked else { return }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
 
         let now = Date()
@@ -547,25 +645,62 @@ final class AppModel: ObservableObject {
                 guard let self,
                       self.pendingGestureSleep,
                       self.isEnabled,
-                      !self.isScreenAsleep else { return }
+                      !self.isScreenAsleep,
+                      !self.isScreenLocked else { return }
                 self.sleepNow(reason: .gesture)
             }
         }
     }
 
+    private func currentDeferReason(now: Date) -> OrientationDeferReason? {
+        guard smartProtectionEnabled else { return nil }
+
+        if now.timeIntervalSince(lastExternalCheckDate) >= externalCheckInterval {
+            lastExternalCheckDate = now
+            if SystemActivityMonitor.isScreenMirroring() {
+                cachedExternalDeferReason = .screenMirroring
+            } else if let holder = SystemActivityMonitor.externalDisplaySleepAssertionHolder() {
+                cachedExternalDeferReason = .externalAssertion(appName: holder.isEmpty ? nil : holder)
+            } else {
+                cachedExternalDeferReason = nil
+            }
+        }
+
+        if let cachedExternalDeferReason {
+            return cachedExternalDeferReason
+        }
+
+        let idle = SystemActivityMonitor.secondsSinceLastUserInput()
+        if idle < SystemActivityMonitor.userInputGraceInterval {
+            let lastInputDate = now.addingTimeInterval(-idle)
+            if let entered = awayEnteredDate, lastInputDate > entered.addingTimeInterval(0.15) {
+                return .userInputActive
+            }
+        }
+
+        return nil
+    }
+
     private func updateCountdownIfAway() {
-        guard isEnabled, !isScreenAsleep, orientationSleepEnabled, !isCurrentlyFacing else { return }
+        guard isEnabled, !isScreenAsleep, !isScreenLocked, orientationSleepEnabled, !isCurrentlyFacing else { return }
         guard !pendingGestureSleep, gestureHoldStartDate == nil else { return }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
-        guard Date() >= cooldownUntil else { return }
+
+        let now = Date()
+
+        if let deferReason = currentDeferReason(now: now) {
+            awayStartDate = nil
+            status = .awayDeferred(deferReason)
+            return
+        }
 
         if awayStartDate == nil {
-            awayStartDate = Date()
+            awayStartDate = now
         }
 
         guard let start = awayStartDate else { return }
         let total = Double(max(1, awayTimeoutSeconds))
-        let elapsed = max(0, Date().timeIntervalSince(start))
+        let elapsed = max(0, now.timeIntervalSince(start))
         let remaining = max(0, Int(ceil(total - elapsed)))
         let progress = max(0, min(1.0, 1.0 - (elapsed / total)))
         status = .away(remaining: remaining, progress: progress)
@@ -573,16 +708,5 @@ final class AppModel: ObservableObject {
         if elapsed >= total {
             sleepNow(reason: .awayTimeout)
         }
-    }
-
-    static func formatTimeout(_ seconds: Int) -> String {
-        if seconds < 60 {
-            return "\(seconds) 秒"
-        }
-        return "\(seconds / 60) 分钟"
-    }
-
-    static func formatGestureDuration(_ seconds: Double) -> String {
-        String(format: "%.1f 秒", seconds)
     }
 }

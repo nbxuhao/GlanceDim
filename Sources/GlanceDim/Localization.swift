@@ -93,6 +93,10 @@ struct L10n: Sendable {
     var enableOrientationSleep: String { zh ? "启用面向熄屏" : "Enable Face-Away Sleep" }
     var awayTimeout: String { zh ? "未面向熄屏时长" : "Sleep Delay" }
     var orientationSensitivity: String { zh ? "朝向灵敏度" : "Orientation Sensitivity" }
+    var smartProtection: String { zh ? "智能免打扰保护" : "Smart Protection" }
+    var smartProtectionSubtitle: String {
+        zh ? "键鼠活跃、播放视频或投屏时暂停倒计时" : "Pause on input, video playback, or mirroring"
+    }
 
     var gestureSleep: String { zh ? "手势熄屏" : "Gesture Sleep" }
     var enableGestureSleep: String { zh ? "启用手势熄屏" : "Enable Gesture Sleep" }
@@ -134,6 +138,17 @@ struct L10n: Sendable {
             return zh ? "已暂停" : "Paused"
         case .screenAsleep:
             return zh ? "已休眠" : "Asleep"
+        case .screenLocked:
+            return zh ? "已锁屏" : "Locked"
+        case .awayDeferred(let reason):
+            switch reason {
+            case .userInputActive:
+                return zh ? "操作中" : "Active"
+            case .externalAssertion:
+                return zh ? "防休眠中" : "Protected"
+            case .screenMirroring:
+                return zh ? "投屏中" : "Mirroring"
+            }
         case .needsPermission, .permissionDenied:
             return zh ? "需权限" : "Access"
         }
@@ -147,6 +162,18 @@ struct L10n: Sendable {
             return zh ? "面向屏幕 · 保持常亮" : "Facing Display · Awake"
         case .away(let remaining, _):
             return zh ? "未面向屏幕 · \(remaining) 秒后熄屏" : "Away · Sleep in \(remaining)s"
+        case .awayDeferred(let reason):
+            switch reason {
+            case .userInputActive:
+                return zh ? "检测到键鼠活动 · 保持常亮" : "Input Active · Stay Awake"
+            case .externalAssertion(let appName):
+                if let appName, !appName.isEmpty {
+                    return zh ? "\(appName) 正在阻止休眠" : "\(appName) Keeping Awake"
+                }
+                return zh ? "其他应用正在阻止休眠" : "App Keeping Display Awake"
+            case .screenMirroring:
+                return zh ? "正在屏幕镜像 / 投屏" : "Screen Mirroring Active"
+            }
         case .gestureHolding(let remaining, _):
             return zh
                 ? String(format: "手势确认中 · %.1f 秒", max(0, remaining))
@@ -159,6 +186,8 @@ struct L10n: Sendable {
             return zh ? "监测已暂停" : "Paused"
         case .screenAsleep:
             return zh ? "屏幕已休眠" : "Display Asleep"
+        case .screenLocked:
+            return zh ? "屏幕已锁定" : "Screen Locked"
         case .needsPermission:
             return zh ? "等待摄像头权限…" : "Requesting Camera Access…"
         case .permissionDenied:
@@ -175,6 +204,14 @@ struct L10n: Sendable {
         if isGestureActive {
             return zh ? "保持当前手势以触发熄屏" : "Keep holding the gesture to sleep"
         }
+        if case .awayDeferred(let reason) = status {
+            switch reason {
+            case .userInputActive:
+                return zh ? "停止操作后重新开始未面向计时" : "Countdown resumes after input stops"
+            case .externalAssertion, .screenMirroring:
+                return zh ? "已自动暂停未面向熄屏" : "Face-away sleep paused automatically"
+            }
+        }
         if let lastEvent {
             return lastActionText(lastEvent)
         }
@@ -183,6 +220,8 @@ struct L10n: Sendable {
             return zh ? "头部朝向正对屏幕，已阻止休眠" : "Head facing display; sleep prevented"
         case .away:
             return zh ? "转回屏幕即可自动取消倒计时" : "Look back to cancel the countdown"
+        case .awayDeferred:
+            return zh ? "已自动暂停未面向熄屏" : "Face-away sleep paused automatically"
         case .gestureOnly:
             return zh
                 ? "对着摄像头做出 \(gestureName(selectedGesture)) 熄屏"
@@ -195,6 +234,8 @@ struct L10n: Sendable {
             return zh ? "开启右上角开关以恢复检测" : "Toggle the switch above to resume"
         case .screenAsleep:
             return zh ? "唤醒屏幕后自动恢复检测" : "Resumes automatically on wake"
+        case .screenLocked:
+            return zh ? "解锁后自动恢复检测" : "Resumes automatically on unlock"
         case .needsPermission:
             return zh ? "请在系统弹窗中点击允许" : "Click Allow in the system prompt"
         case .permissionDenied:

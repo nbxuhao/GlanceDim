@@ -41,6 +41,11 @@
   - OK Sign 👌
   - Rock On 🤘
   - Shaka 🤙
+- **Smart Sleep Protection** — Automatically avoids accidental sleep while staying fully native and permission-free:
+  - Resets the face-away countdown on keyboard, mouse, or trackpad activity
+  - Pauses face-away sleep when other apps hold display-sleep assertions (videos, meetings, presentations, games)
+  - Pauses face-away sleep during AirPlay or wired screen mirroring
+  - Stops the camera and pauses detection when macOS is locked (resumes on unlock)
 - **Automatic Sleep/Wake Handling** — Stops the camera and releases wake assertions whenever the display sleeps, and automatically resumes on wake.
 
 ## Requirements

@@ -19,8 +19,13 @@ final class StatusBarController: NSObject, NSWindowDelegate {
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
     private var settingsWindow: NSWindow?
-    private var lastStatus: AppModel.Status
-    private var recoveryTimer: Timer?
+    private var lastModeKey: Int
+    private var currentRenderedState: RingVisualState
+    private var transitionFromState: RingVisualState?
+    private var transitionTargetStatus: AppModel.Status
+    private var transitionStartTime: TimeInterval = 0
+    private var transitionPulseEnabled: Bool = false
+    private var transitionTimer: Timer?
     private var lastCloseDate: Date = .distantPast
     private var currentPanelSize = CGSize(
         width: MenuBarPanelMetrics.cardWidth + MenuBarPanelMetrics.shadowHorizontal * 2,
@@ -29,7 +34,9 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
     init(model: AppModel) {
         self.model = model
-        self.lastStatus = model.status
+        self.lastModeKey = Self.modeKey(for: model.status)
+        self.currentRenderedState = StatusRingRenderer.visualState(for: model.status)
+        self.transitionTargetStatus = model.status
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
         let initialSize = currentPanelSize
@@ -97,64 +104,80 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             }
     }
 
-    private func handleStatusChange(_ newStatus: AppModel.Status) {
-        let previousStatus = lastStatus
-        lastStatus = newStatus
+    private static func modeKey(for status: AppModel.Status) -> Int {
+        switch status {
+        case .facing: return 0
+        case .away: return 1
+        case .gestureHolding: return 2
+        case .awayDeferred: return 3
+        case .gestureOnly: return 4
+        case .paused, .idle, .screenAsleep, .screenLocked: return 5
+        case .needsPermission: return 6
+        case .permissionDenied: return 7
+        }
+    }
 
-        if newStatus == .facing {
-            switch previousStatus {
-            case .away(_, let progress):
-                startRecoveryAnimation(fromProgress: progress, hadCenterDot: false)
-            case .gestureHolding(_, let progress):
-                startRecoveryAnimation(fromProgress: progress, hadCenterDot: true)
-            default:
-                if recoveryTimer == nil {
-                    statusItem.button?.image = StatusRingRenderer.makeImage(for: .facing)
-                }
-            }
+    private func handleStatusChange(_ newStatus: AppModel.Status) {
+        let newModeKey = Self.modeKey(for: newStatus)
+        if newModeKey != lastModeKey {
+            lastModeKey = newModeKey
+            startTransition(to: newStatus, modeKey: newModeKey)
             return
         }
 
-        stopRecoveryAnimation()
-        statusItem.button?.image = StatusRingRenderer.makeImage(for: newStatus)
+        if transitionTimer != nil {
+            transitionTargetStatus = newStatus
+            return
+        }
+
+        let targetState = StatusRingRenderer.visualState(for: newStatus)
+        currentRenderedState = targetState
+        statusItem.button?.image = StatusRingRenderer.makeImage(state: targetState)
     }
 
-    private func startRecoveryAnimation(fromProgress: Double, hadCenterDot: Bool) {
-        stopRecoveryAnimation()
+    private func startTransition(to newStatus: AppModel.Status, modeKey: Int) {
+        let fromState = currentRenderedState
+        stopTransitionAnimation()
 
-        let startTime = ProcessInfo.processInfo.systemUptime
-        let duration: TimeInterval = 0.42
+        transitionFromState = fromState
+        transitionTargetStatus = newStatus
+        transitionStartTime = ProcessInfo.processInfo.systemUptime
+        transitionPulseEnabled = (modeKey == 0 || modeKey == 3 || modeKey == 4)
 
-        statusItem.button?.image = StatusRingRenderer.makeRecoveryImage(
-            fromProgress: fromProgress,
-            hadCenterDot: hadCenterDot,
-            fraction: 0
-        )
-
+        let duration: TimeInterval = 0.36
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                let elapsed = ProcessInfo.processInfo.systemUptime - startTime
-                let fraction = min(1.0, elapsed / duration)
-                if fraction >= 1.0 {
-                    self.stopRecoveryAnimation()
-                    self.statusItem.button?.image = StatusRingRenderer.makeImage(for: .facing)
+                guard let self, let startState = self.transitionFromState else { return }
+                let elapsed = ProcessInfo.processInfo.systemUptime - self.transitionStartTime
+                let rawT = min(1.0, max(0.0, elapsed / duration))
+                let eased = 1.0 - pow(1.0 - rawT, 3.0)
+                let endState = StatusRingRenderer.visualState(for: self.transitionTargetStatus)
+
+                if rawT >= 1.0 {
+                    self.stopTransitionAnimation()
+                    self.currentRenderedState = endState
+                    self.statusItem.button?.image = StatusRingRenderer.makeImage(state: endState)
                 } else {
-                    self.statusItem.button?.image = StatusRingRenderer.makeRecoveryImage(
-                        fromProgress: fromProgress,
-                        hadCenterDot: hadCenterDot,
-                        fraction: fraction
+                    let blended = StatusRingRenderer.interpolate(from: startState, to: endState, t: eased)
+                    let radiusOffset: CGFloat = self.transitionPulseEnabled
+                        ? CGFloat(sin(rawT * .pi) * 0.42)
+                        : 0
+                    self.currentRenderedState = blended
+                    self.statusItem.button?.image = StatusRingRenderer.makeImage(
+                        state: blended,
+                        radiusOffset: radiusOffset
                     )
                 }
             }
         }
-        self.recoveryTimer = timer
+        self.transitionTimer = timer
         RunLoop.main.add(timer, forMode: .common)
     }
 
-    private func stopRecoveryAnimation() {
-        recoveryTimer?.invalidate()
-        recoveryTimer = nil
+    private func stopTransitionAnimation() {
+        transitionTimer?.invalidate()
+        transitionTimer = nil
+        transitionFromState = nil
     }
 
     @objc private func togglePopover(_ sender: AnyObject?) {
@@ -197,12 +220,17 @@ final class StatusBarController: NSObject, NSWindowDelegate {
             existing.title = model.l10n.settingsTitle
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
+            existing.makeFirstResponder(nil)
+            DispatchQueue.main.async { [weak existing] in
+                existing?.makeFirstResponder(nil)
+            }
             return
         }
 
+        let contentSize = CGSize(width: 420, height: 540)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 400, height: 540),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            contentRect: NSRect(origin: .zero, size: contentSize),
+            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -211,15 +239,12 @@ final class StatusBarController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 400, height: 420)
+        window.contentMaxSize = NSSize(width: 480, height: 920)
 
         let hosting = NSHostingView(rootView: SettingsView(model: model))
         hosting.translatesAutoresizingMaskIntoConstraints = true
         hosting.autoresizingMask = [.width, .height]
-
-        let fittingSize = hosting.fittingSize
-        let contentSize = (fittingSize.width > 10 && fittingSize.height > 10)
-            ? fittingSize
-            : CGSize(width: 400, height: 540)
         hosting.frame = NSRect(origin: .zero, size: contentSize)
 
         if #available(macOS 26.0, *) {
@@ -242,10 +267,14 @@ final class StatusBarController: NSObject, NSWindowDelegate {
 
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(nil)
+        DispatchQueue.main.async { [weak window] in
+            window?.makeFirstResponder(nil)
+        }
     }
 
     func cleanup() {
-        stopRecoveryAnimation()
+        stopTransitionAnimation()
         closePanel()
         settingsWindow?.close()
         settingsWindow = nil

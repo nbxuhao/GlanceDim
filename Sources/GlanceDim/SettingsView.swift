@@ -6,23 +6,38 @@ struct SettingsView: View {
     private var t: L10n { model.l10n }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 0) {
             headerSection
+                .padding(.top, 34)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 12)
 
-            generalSection
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 0.5)
 
-            orientationSection
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 16) {
+                    generalSection
 
-            gestureSection
+                    orientationSection
 
-            privacySection
+                    gestureSection
+
+                    privacySection
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 22)
+            }
+            .scrollContentBackground(.hidden)
         }
-        .padding(.top, 36)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .frame(width: 400)
+        .frame(minWidth: 400, maxWidth: .infinity, minHeight: 420, maxHeight: .infinity)
         .onAppear {
             model.refreshLaunchAtLoginStatus()
+            DispatchQueue.main.async {
+                NSApp.keyWindow?.makeFirstResponder(nil)
+            }
         }
     }
 
@@ -162,6 +177,28 @@ struct SettingsView: View {
                         selection: $model.sensitivity,
                         label: { t.orientationSensitivityName($0) }
                     )
+                }
+                .opacity(model.orientationSleepEnabled ? 1 : 0.45)
+                .disabled(!model.orientationSleepEnabled)
+
+                settingsRowHairline
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        settingsRowIcon("shield.lefthalf.filled")
+                        Text(t.smartProtection)
+                            .font(.system(size: 13))
+                        Spacer()
+                        Toggle("", isOn: $model.smartProtectionEnabled)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .controlSize(.small)
+                    }
+
+                    Text(t.smartProtectionSubtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 24)
                 }
                 .opacity(model.orientationSleepEnabled ? 1 : 0.45)
                 .disabled(!model.orientationSleepEnabled)

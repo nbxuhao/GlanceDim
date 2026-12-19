@@ -87,6 +87,7 @@ struct MenuBarView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3.5)
         .liquidGlassCapsule(tint: statusBadgeTint)
+        .animation(.easeInOut(duration: 0.34), value: statusVisualKey)
     }
 
     // MARK: - Permission Banner
@@ -151,6 +152,7 @@ struct MenuBarView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .recessedSurface(tint: statusSurfaceTint, cornerRadius: 18)
+        .animation(.easeInOut(duration: 0.34), value: statusVisualKey)
     }
 
     // MARK: - Common Settings Card
@@ -226,6 +228,19 @@ struct MenuBarView: View {
 
     // MARK: - Status Colors
 
+    private var statusVisualKey: Int {
+        switch model.status {
+        case .facing: return 0
+        case .away: return 1
+        case .gestureHolding: return 2
+        case .awayDeferred: return 3
+        case .gestureOnly: return 4
+        case .paused, .idle, .screenAsleep, .screenLocked: return 5
+        case .needsPermission: return 6
+        case .permissionDenied: return 7
+        }
+    }
+
     private var isGestureActive: Bool {
         if case .gestureHolding = model.status {
             return true
@@ -239,9 +254,11 @@ struct MenuBarView: View {
             return .green
         case .away, .gestureHolding:
             return GlanceDimTheme.amberYellow
+        case .awayDeferred:
+            return .blue
         case .gestureOnly:
             return .teal
-        case .paused, .idle, .screenAsleep:
+        case .paused, .idle, .screenAsleep, .screenLocked:
             return .secondary
         case .needsPermission:
             return .orange
@@ -256,13 +273,15 @@ struct MenuBarView: View {
             return .green.opacity(0.24)
         case .away, .gestureHolding:
             return GlanceDimTheme.amberYellow.opacity(0.26)
+        case .awayDeferred:
+            return .blue.opacity(0.24)
         case .gestureOnly:
             return .teal.opacity(0.24)
         case .needsPermission:
             return .orange.opacity(0.22)
         case .permissionDenied:
             return .red.opacity(0.22)
-        case .paused, .idle, .screenAsleep:
+        case .paused, .idle, .screenAsleep, .screenLocked:
             return nil
         }
     }
@@ -273,13 +292,15 @@ struct MenuBarView: View {
             return .green
         case .away, .gestureHolding:
             return GlanceDimTheme.amberYellow
+        case .awayDeferred:
+            return .blue
         case .gestureOnly:
             return .teal
         case .permissionDenied:
             return .red
         case .needsPermission:
             return .orange
-        case .paused, .idle, .screenAsleep:
+        case .paused, .idle, .screenAsleep, .screenLocked:
             return nil
         }
     }

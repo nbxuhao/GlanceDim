@@ -22,6 +22,7 @@ let package = Package(
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("CoreVideo"),
+                .linkedFramework("CoreGraphics"),
                 .linkedFramework("ServiceManagement")
             ]
         )

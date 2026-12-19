@@ -403,6 +403,8 @@ struct StatusRingView: View {
     let size: CGFloat
     let lineWidth: CGFloat
 
+    @State private var pulseActive = false
+
     var body: some View {
         ZStack {
             Circle()
@@ -425,9 +427,22 @@ struct StatusRingView: View {
                 .scaleEffect(showsCenterDot ? 1.0 : 0.01)
                 .opacity(showsCenterDot ? 1.0 : 0.0)
         }
+        .scaleEffect(pulseActive ? 1.07 : 1.0)
         .frame(width: size, height: size)
-        .animation(.easeOut(duration: 0.38), value: transitionKey)
+        .animation(.easeOut(duration: 0.36), value: transitionKey)
         .animation(.linear(duration: 0.06), value: arcProgress)
+        .onChange(of: transitionKey) { _, newKey in
+            if newKey == 0 || newKey == 3 || newKey == 7 {
+                withAnimation(.spring(response: 0.18, dampingFraction: 0.65)) {
+                    pulseActive = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                        pulseActive = false
+                    }
+                }
+            }
+        }
     }
 
     private var transitionKey: Int {
@@ -436,7 +451,8 @@ struct StatusRingView: View {
         case .away: return 1
         case .gestureHolding: return 2
         case .gestureOnly: return 3
-        case .paused, .idle, .screenAsleep: return 4
+        case .awayDeferred: return 7
+        case .paused, .idle, .screenAsleep, .screenLocked: return 4
         case .needsPermission: return 5
         case .permissionDenied: return 6
         }
@@ -448,9 +464,11 @@ struct StatusRingView: View {
             return .green
         case .away, .gestureHolding:
             return GlanceDimTheme.amberYellow
+        case .awayDeferred:
+            return .blue
         case .gestureOnly:
             return .teal
-        case .paused, .idle, .screenAsleep:
+        case .paused, .idle, .screenAsleep, .screenLocked:
             return Color.secondary.opacity(0.55)
         case .needsPermission:
             return .orange
@@ -463,14 +481,14 @@ struct StatusRingView: View {
         switch status {
         case .away(_, let progress), .gestureHolding(_, let progress):
             return progress
-        case .facing, .gestureOnly, .paused, .idle, .screenAsleep, .needsPermission, .permissionDenied:
+        case .facing, .awayDeferred, .gestureOnly, .paused, .idle, .screenAsleep, .screenLocked, .needsPermission, .permissionDenied:
             return 1.0
         }
     }
 
     private var fillOpacity: Double {
         switch status {
-        case .facing, .gestureOnly:
+        case .facing, .awayDeferred, .gestureOnly:
             return 0.14
         default:
             return 0.0
@@ -497,7 +515,7 @@ struct StatusRingView: View {
 
     private var strokeWidth: CGFloat {
         switch status {
-        case .paused, .idle, .screenAsleep:
+        case .paused, .idle, .screenAsleep, .screenLocked:
             return max(1.8, lineWidth * 0.85)
         default:
             return lineWidth
